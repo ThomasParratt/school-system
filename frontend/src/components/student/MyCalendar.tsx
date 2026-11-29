@@ -61,6 +61,7 @@ export default function MyStudentCalendar({ token, courses, sessions }: MyLesson
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
           initialView="timeGridWeek"
+          buttonText={{ today: "Today" }}
           dayHeaderContent={(arg) => {
             const date = arg.date;
             return `${arg.text.split(' ')[0]} ${date.getDate()}/${date.getMonth() + 1}`;
