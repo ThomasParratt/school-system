@@ -2,11 +2,13 @@
   <img src="frontend/public/favicon.svg" alt="Classdesk logo" width="96">
 </p>
 
-<h1 align="center">Classdesk (MVP)</h1>
+<h1 align="center">Classdesk</h1>
 
 Classdesk is a full-stack enterprise web application designed to simplify how a school manages its courses, class sessions, and student enrollments. The project was inspired by direct feedback from students and staff at a local language school to fix real administrative headaches. 
 
 The platform supports strict role-based access control (RBAC) with completely separate dashboards and permissions for Administrators, Instructors, and Students.
+
+**Status:** the core features are complete and covered by integration tests, but the app isn't deployed to production yet. Next up: moving the JWT into an HttpOnly cookie, serving production over HTTPS, and soft-deleting users (see the roadmap below).
 
 
 ---
@@ -161,19 +163,20 @@ The production Docker configuration remains available for when the instance is
 started and deployment is re-enabled.
 
 
-## 🗺️ Future Roadmap
+## 🗺️ Roadmap
 
-Now that the core MVP architecture is fully operational, I am actively working on the following iterations to make the platform production-hardened and scalable:
+The core features are in place. The next work, tracked in [GitHub Issues](https://github.com/ThomasParratt/school-system/issues), is what's needed before real-world use, followed by new features for the school.
 
-### 🔒 Security & Authentication Upgrades
-- [ ] **Secure Token Storage:** Migrate JWT storage away from localStorage to HttpOnly, SameSite cookies to mitigate Cross-Site Scripting (XSS) vulnerability vectors.
-- [x] **First-Login Password Change:** Accounts an administrator creates must choose their own password before they can use the app.
-- [ ] **Password Reset:** A secure password-reset mechanism for users who forget their password.
+### 🔒 Before Real-World Use
+- [ ] **Secure token storage:** move the JWT from localStorage to an HttpOnly, SameSite cookie to reduce the impact of XSS (#35).
+- [ ] **HTTPS in production:** serve the production stack over TLS (#47).
+- [ ] **Soft-delete users:** deleting a user currently cascades to their courses, sessions and enrolments. Mark them as deleted instead, so that data is kept (#46).
 
-### 📈 Scalability & Performance
-- [x] **Data Pagination & Search:** Offset pagination (`page`, `limit`) and search on `/users`, `/courses`, and `/sessions`, plus a `from`/`to` date filter on `/sessions`.
-- [x] **Code Cleanup:** Removed duplicate middleware definitions (e.g., `express.json()`) and stray debugging `console.log` statements from production execution paths.
+### 📅 Scheduling
+- [ ] **Travel-time checks:** block sessions an instructor can't reach in time from their previous one, using structured locations (#48).
+- [ ] **Printable room calendar:** a daily timetable with one column per room, for admins to print (#49).
 
-### 🛡️ Enhanced Test Coverage & DevOps Resilience
-- [x] **Infrastructure Health Monitoring:** Integrate declarative `healthcheck` keys into the production `docker-compose.prod.yml` services to track container health natively.
-- [x] **Targeted Backend Testing:** Edge-case tests for instructor data ownership boundaries (e.g., an instructor can't edit another instructor's session, and a student can't read a session from a course they aren't enrolled in) and uniform invalid-input error responses.
+### ✨ Usability
+- [ ] **Search-as-you-type pickers:** admin forms look up users and courses as you type instead of loading every record (#29).
+- [ ] **Keyboard access:** every control can be triggered with Enter (#45).
+- [ ] **Calendar and dashboard polish:** readable overlapping sessions, theme-matched calendar controls, and fixes to the dashboard side boxes and My Lessons list (#51–#54).
