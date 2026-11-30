@@ -14,6 +14,10 @@ export type User = Schemas["User"];
 export type AuthUser = Schemas["AuthSession"]["user"];
 export type Role = User["role"];
 export type Course = Schemas["Course"];
+/** A course as GET /courses lists it, with its enrollment count. */
+export type CourseListItem = Schemas["CourseListItem"];
+/** A user as GET /users lists it, with their enrollment count. */
+export type UserListItem = Schemas["UserListItem"];
 export type CourseWithInstructor = Schemas["CourseWithInstructor"];
 export type Session = Schemas["ClassSession"];
 export type Enrollment = Schemas["Enrollment"];

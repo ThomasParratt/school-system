@@ -2,7 +2,7 @@ import { useState } from "react";
 import { getCourses, addCourse, deleteCourse, updateCourse, enroll, unenroll, getCourseEnrollments } from "../../services/courseService";
 import { useCrud } from "../../hooks/useCrud";
 import { useListQuery } from "../../hooks/useListQuery";
-import type { Course, CourseEnrollment, CourseForm, CourseListQuery, CoursesProps, CreateCourseBody, Language, Level, UpdateCourseBody } from "../../types";
+import type { CourseListItem, CourseEnrollment, CourseForm, CourseListQuery, CoursesProps, CreateCourseBody, Language, Level, UpdateCourseBody } from "../../types";
 import { courseFormError, isLanguage, isLevel, LANGUAGES, LEVELS } from "../../lib/validation";
 import { showError } from "../../lib/errors";
 import CrudList from "./CrudList";
@@ -30,6 +30,11 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
     const { listRef, ...list } = useListQuery<CourseListQuery>(filters, variant);
     const instructors = users.filter(user => user.role === "instructor");
 
+    function instructorName(id: number) {
+        const instructor = instructors.find(user => user.id === id);
+        return instructor ? `${instructor.secondName}, ${instructor.firstName}` : "—";
+    }
+
     const {
         items: courses,
         meta,
@@ -37,8 +42,9 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
         setSelectedItem: setSelectedCourse,
         addItem,
         updateItem,
-        deleteItem
-    } = useCrud<Course, CreateCourseBody, UpdateCourseBody, CourseListQuery>({
+        deleteItem,
+        refresh
+    } = useCrud<CourseListItem, CreateCourseBody, UpdateCourseBody, CourseListQuery>({
         token,
         getAll: getCourses,
         query: list.query,
@@ -208,12 +214,19 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
                 )}
             />
             <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto">
-                <CrudList<Course>
+                <CrudList<CourseListItem>
                     items={courses}
                     getKey={(u) => u.id}
                     renderLabel={(u) =>
-                        `${u.title} ${u.level}`
+                        variant === "compact" ? `${u.title} ${u.level}` : u.title
                     }
+                    labelHeader="Title"
+                    columns={[
+                        { header: "Language", render: (c) => c.language, width: "w-24" },
+                        { header: "Level", render: (c) => c.level, width: "w-16" },
+                        { header: "Instructor", render: (c) => instructorName(c.instructorId), width: "w-44" },
+                        { header: "Students", render: (c) => c.enrollmentCount, width: "w-24" }
+                    ]}
                     onEdit={(course) => {
                         setSelectedCourse(course);
                         setEditForm({
@@ -321,7 +334,11 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
             </CrudModal>
             <CrudModal
                 open={!!selectedCourse}
-                onClose={() => setSelectedCourse(null)}
+                onClose={() => {
+                    // Enrollments save as they're made, so the list's counts may have changed.
+                    setSelectedCourse(null);
+                    void refresh();
+                }}
                 onSave={() =>
                     handleUpdateCourse(selectedCourse!.id)
                 }

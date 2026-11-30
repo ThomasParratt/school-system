@@ -112,7 +112,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data: components["schemas"]["User"][];
+                            data: components["schemas"]["UserListItem"][];
                             meta: components["schemas"]["PageMeta"];
                         };
                     };
@@ -1122,7 +1122,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data: components["schemas"]["Course"][];
+                            data: components["schemas"]["CourseListItem"][];
                             meta: components["schemas"]["PageMeta"];
                         };
                     };
@@ -2262,6 +2262,10 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        /** @description A user as GET /users lists it, with the number of courses they're enrolled in. */
+        UserListItem: components["schemas"]["User"] & {
+            enrollmentCount: number;
+        };
         /** @description The signed-in user and their bearer token. While user.mustChangePassword is true, the token is answered 403 PASSWORD_CHANGE_REQUIRED everywhere except POST /users/me/password. */
         AuthSession: {
             user: components["schemas"]["User"] & {
@@ -2284,6 +2288,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        /** @description A course as GET /courses lists it, with the number of students enrolled. */
+        CourseListItem: components["schemas"]["Course"] & {
+            enrollmentCount: number;
         };
         ClassSession: {
             id: number;

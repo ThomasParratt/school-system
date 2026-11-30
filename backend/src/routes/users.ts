@@ -43,13 +43,14 @@ router.get("/", requireAuth, requireRole("admin"), async (req, res) => {
         comments: true,
         createdAt: true,
         updatedAt: true,
+        _count: { select: { enrollments: true } },
       },
     });
     // One transaction, so the total counts the same rows the page was cut from.
     const [users, total] = await prisma.$transaction([findUsers, prisma.user.count({ where })]);
 
     return res.status(200).json({
-      data: users,
+      data: users.map(({ _count, ...row }) => ({ ...row, enrollmentCount: _count.enrollments })),
       meta: pageMeta(page, total),
     });
   } catch (err) {
