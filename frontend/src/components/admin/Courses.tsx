@@ -222,10 +222,10 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
                     }
                     labelHeader="Title"
                     columns={[
-                        { header: "Language", render: (c) => c.language },
-                        { header: "Level", render: (c) => c.level },
-                        { header: "Instructor", render: (c) => instructorName(c.instructorId) },
-                        { header: "Students", render: (c) => c.enrollmentCount }
+                        { header: "Language", render: (c) => c.language, width: "w-24" },
+                        { header: "Level", render: (c) => c.level, width: "w-16" },
+                        { header: "Instructor", render: (c) => instructorName(c.instructorId), width: "w-44" },
+                        { header: "Students", render: (c) => c.enrollmentCount, width: "w-24" }
                     ]}
                     onEdit={(course) => {
                         setSelectedCourse(course);

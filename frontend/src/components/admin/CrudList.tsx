@@ -5,6 +5,8 @@ import edit from "../../../assets/edit.png";
 export type CrudColumn<T> = {
     header: string;
     render: (item: T) => React.ReactNode;
+    /** A Tailwind width class, e.g. "w-24". Columns without one share what's left with the label. */
+    width?: string;
 };
 
 type CrudListProps<T> = {
@@ -72,7 +74,7 @@ export default function CrudList<T>({
                 <tr className="border-b border-gray-300 text-sm text-gray-600">
                     <th className={`${cell} font-semibold`}>{labelHeader}</th>
                     {columns.map(column => (
-                        <th key={column.header} className={`${cell} font-semibold`}>{column.header}</th>
+                        <th key={column.header} className={`${cell} font-semibold ${column.width ?? ""}`}>{column.header}</th>
                     ))}
                     <th className="w-20"><span className="sr-only">Actions</span></th>
                 </tr>
