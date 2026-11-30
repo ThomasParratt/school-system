@@ -152,6 +152,7 @@ export default function Instructors({ token, refreshUsers, variant = "full" }: U
                     renderLabel={(u) =>
                         `${u.secondName}, ${u.firstName}`
                     }
+                    columns={[{ header: "Email", render: (u) => u.email }]}
                     onEdit={(user) => {
                         setSelectedUser(user);
                         setEditForm({

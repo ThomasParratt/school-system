@@ -30,6 +30,11 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
     const { listRef, ...list } = useListQuery<CourseListQuery>(filters, variant);
     const instructors = users.filter(user => user.role === "instructor");
 
+    function instructorName(id: number) {
+        const instructor = instructors.find(user => user.id === id);
+        return instructor ? `${instructor.secondName}, ${instructor.firstName}` : "—";
+    }
+
     const {
         items: courses,
         meta,
@@ -212,8 +217,14 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
                     items={courses}
                     getKey={(u) => u.id}
                     renderLabel={(u) =>
-                        `${u.title} ${u.level}`
+                        variant === "compact" ? `${u.title} ${u.level}` : u.title
                     }
+                    labelHeader="Title"
+                    columns={[
+                        { header: "Language", render: (c) => c.language },
+                        { header: "Level", render: (c) => c.level },
+                        { header: "Instructor", render: (c) => instructorName(c.instructorId) }
+                    ]}
                     onEdit={(course) => {
                         setSelectedCourse(course);
                         setEditForm({
