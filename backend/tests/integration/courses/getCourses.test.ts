@@ -4,6 +4,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { loginAsAdmin, loginAsStudent } from "../helpers/auth.js";
 import { createCourse } from "../factories/courseFactory.js";
 import { createUser } from "../factories/userFactory.js";
+import { createEnrollment } from "../factories/enrollmentFactory.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
 type Listed = { id: number; title: string };
@@ -105,6 +106,23 @@ describe("GET /courses", () => {
     expect(response.status).toBe(400);
     expect(response).toSatisfyApiSpec();
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("should count each course's enrolled students", async () => {
+    const token = await loginAsAdmin();
+    const full = await createCourse({ title: "Alpha" });
+    await createCourse({ title: "Bravo" });
+    await createEnrollment({ courseId: full.id });
+    await createEnrollment({ courseId: full.id });
+
+    const response = await request(app)
+      .get("/courses")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response).toSatisfyApiSpec();
+    expect(response.body.data.map((c: Listed & { enrollmentCount: number }) => [c.title, c.enrollmentCount]))
+      .toEqual([["Alpha", 2], ["Bravo", 0]]);
   });
 
   it("should reject unauthenticated request", async () => {

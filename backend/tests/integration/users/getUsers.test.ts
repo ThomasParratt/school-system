@@ -3,6 +3,8 @@ import app from "../../../src/app.js";
 import { describe, it, expect, afterEach } from "vitest";
 import { loginAsAdmin, loginAsStudent } from "../helpers/auth.js";
 import { createUser } from "../factories/userFactory.js";
+import { createCourse } from "../factories/courseFactory.js";
+import { createEnrollment } from "../factories/enrollmentFactory.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
 type Listed = { id: number; firstName: string; secondName: string; role: string };
@@ -115,6 +117,25 @@ describe("GET /users", () => {
     expect(response.status).toBe(400);
     expect(response).toSatisfyApiSpec();
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("should count each user's enrollments", async () => {
+    const token = await loginAsAdmin();
+    const busy = await createUser({ firstName: "Busy", secondName: "Aalto" });
+    const idle = await createUser({ firstName: "Idle", secondName: "Berg" });
+    await createEnrollment({ userId: busy.id, courseId: (await createCourse()).id });
+    await createEnrollment({ userId: busy.id, courseId: (await createCourse()).id });
+
+    const response = await request(app)
+      .get("/users?role=student")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response).toSatisfyApiSpec();
+    const counts = Object.fromEntries(
+      response.body.data.map((u: Listed & { enrollmentCount: number }) => [u.id, u.enrollmentCount])
+    );
+    expect(counts).toEqual({ [busy.id]: 2, [idle.id]: 0 });
   });
 
   it("should reject unauthenticated request", async () => {

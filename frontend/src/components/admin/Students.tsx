@@ -3,7 +3,7 @@ import { getUsers, addUser, deleteUser, updateUser, getUserEnrollments } from ".
 import { enroll, unenroll } from "../../services/courseService";
 import { useCrud } from "../../hooks/useCrud";
 import { useListQuery } from "../../hooks/useListQuery";
-import type { User, UsersProps, Course, UserEnrollment, CreateUserBody, UpdateUserBody, UserForm, UserListQuery } from "../../types";
+import type { UserListItem, UsersProps, Course, UserEnrollment, CreateUserBody, UpdateUserBody, UserForm, UserListQuery } from "../../types";
 import { isBlank, userFormError } from "../../lib/validation";
 import { showError } from "../../lib/errors";
 import CrudList from "./CrudList";
@@ -34,8 +34,9 @@ export default function Students({ token, courses, refreshUsers, variant = "full
         setSelectedItem: setSelectedUser,
         addItem,
         updateItem,
-        deleteItem
-    } = useCrud<User, CreateUserBody, UpdateUserBody, UserListQuery>({
+        deleteItem,
+        refresh
+    } = useCrud<UserListItem, CreateUserBody, UpdateUserBody, UserListQuery>({
         token,
         getAll: getUsers,
         query: list.query,
@@ -172,13 +173,16 @@ export default function Students({ token, courses, refreshUsers, variant = "full
                 pager={variant === "compact" ? pager : undefined}
             />
             <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto">
-                <CrudList<User>
+                <CrudList<UserListItem>
                     items={users}
                     getKey={(u) => u.id}
                     renderLabel={(u) =>
                         `${u.secondName}, ${u.firstName}`
                     }
-                    columns={[{ header: "Email", render: (u) => u.email }]}
+                    columns={[
+                        { header: "Email", render: (u) => u.email },
+                        { header: "Courses", render: (u) => u.enrollmentCount }
+                    ]}
                     onEdit={(user) => {
                         setSelectedUser(user);
                         setEditForm({
@@ -281,7 +285,11 @@ export default function Students({ token, courses, refreshUsers, variant = "full
             </CrudModal>
             <CrudModal
                 open={!!selectedUser}
-                onClose={() => setSelectedUser(null)}
+                onClose={() => {
+                    // Enrollments save as they're made, so the list's counts may have changed.
+                    setSelectedUser(null);
+                    void refresh();
+                }}
                 onSave={() =>
                     handleUpdateUser(selectedUser!.id)
                 }

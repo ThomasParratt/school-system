@@ -131,6 +131,17 @@ components:
           type: string
           format: date-time
 
+    UserListItem:
+      description: A user as GET /users lists it, with the number of courses they're enrolled in.
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          required: [enrollmentCount]
+          properties:
+            enrollmentCount:
+              type: integer
+              minimum: 0
+
     AuthSession:
       description: >
         The signed-in user and their bearer token. While user.mustChangePassword is true, the
@@ -181,6 +192,17 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    CourseListItem:
+      description: A course as GET /courses lists it, with the number of students enrolled.
+      allOf:
+        - $ref: "#/components/schemas/Course"
+        - type: object
+          required: [enrollmentCount]
+          properties:
+            enrollmentCount:
+              type: integer
+              minimum: 0
 
     ClassSession:
       type: object
@@ -356,7 +378,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/User"
+                      $ref: "#/components/schemas/UserListItem"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
 
@@ -1115,7 +1137,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Course"
+                      $ref: "#/components/schemas/CourseListItem"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
 

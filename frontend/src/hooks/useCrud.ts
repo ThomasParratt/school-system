@@ -16,13 +16,13 @@ interface CrudConfig<T, CreateBody, UpdateBody, Query> {
     create: (
         token: string,
         data: CreateBody
-    ) => Promise<{ data: T }>;
+    ) => Promise<unknown>;
 
     update: (
         token: string,
         id: number,
         data: UpdateBody
-    ) => Promise<{ data: T }>;
+    ) => Promise<unknown>;
 
     remove: (
         token: string,
