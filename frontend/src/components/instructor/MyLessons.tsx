@@ -5,6 +5,7 @@ import CrudModal from "../admin/CrudModal";
 import { locationError, toSessionUpdate } from "../../lib/validation";
 import { showError } from "../../lib/errors";
 import { updateSession } from "../../services/sessionService";
+import LessonList from "../LessonList";
 
 export default function MyLessons({ token, courses, sessions, refreshSessions }: CalendarProps) {
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
@@ -38,45 +39,30 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                 <h1 className="text-xl font-bold">My Lessons</h1>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto">
-                <ol>
-                    {[...sessions]
-                        .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
-                        .map(session => (
-                            <li
-                            key={session.id}
-                            className="flex justify-between items-center mb-2"
+                <LessonList
+                    sessions={sessions}
+                    getCourseTitle={getCourseTitle}
+                    renderItem={(session, label) => (
+                        <div className="flex justify-between items-center gap-3 px-2 py-1">
+                            {label}
+                            <button
+                                type="button"
+                                aria-label="Edit"
+                                onClick={() => {
+                                    setSelectedSession(session);
+                                    setEditForm({
+                                        location: session.location,
+                                        content: session.content ?? "",
+                                        homework: session.homework ?? ""
+                                    });
+                                }}
+                                className="shrink-0 rounded cursor-pointer hover:opacity-70 focus-visible:outline-2 focus-visible:outline-indigo-600"
                             >
-                            <div className="flex items-center gap-4">
-                                <span>{getCourseTitle(session.courseId)}</span>
-                                <span>
-                                {new Date(session.startsAt).toLocaleString("en-GB", {
-                                    dateStyle: "short",
-                                    timeStyle: "short",
-                                    hour12: false,
-                                })}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center gap-3">
-                                <button
-                                    type="button"
-                                    aria-label="Edit"
-                                    onClick={() => {
-                                        setSelectedSession(session);
-                                        setEditForm({
-                                            location: session.location,
-                                            content: session.content ?? "",
-                                            homework: session.homework ?? ""
-                                        });
-                                    }}
-                                    className="rounded cursor-pointer hover:opacity-70 focus-visible:outline-2 focus-visible:outline-indigo-600"
-                                >
-                                    <img src={edit} alt="" className="w-5 h-5" />
-                                </button>
-                            </div>
-                            </li>
-                    ))}
-                </ol>
+                                <img src={edit} alt="" className="w-5 h-5" />
+                            </button>
+                        </div>
+                    )}
+                />
             </div>
             <CrudModal
                 open={!!selectedSession}

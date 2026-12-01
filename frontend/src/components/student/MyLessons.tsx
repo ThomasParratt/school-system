@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Course, MyLessonsProps, Session } from "../../types";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
+import LessonList from "../LessonList";
 
 export default function MyLessons({ courses, sessions }: MyLessonsProps) {
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
@@ -15,28 +16,19 @@ export default function MyLessons({ courses, sessions }: MyLessonsProps) {
                 <h1 className="text-xl font-bold">My Lessons</h1>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto">
-                <ol>
-                    {[...sessions]
-                        .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
-                        .map(session => (
-                            <li key={session.id} className="mb-1">
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedSession(session)}
-                                    className="w-full text-left flex items-center gap-4 px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
-                                >
-                                    <span>{getCourseTitle(session.courseId)}</span>
-                                    <span>
-                                        {new Date(session.startsAt).toLocaleString("en-GB", {
-                                            dateStyle: "short",
-                                            timeStyle: "short",
-                                            hour12: false,
-                                        })}
-                                    </span>
-                                </button>
-                            </li>
-                    ))}
-                </ol>
+                <LessonList
+                    sessions={sessions}
+                    getCourseTitle={getCourseTitle}
+                    renderItem={(session, label) => (
+                        <button
+                            type="button"
+                            onClick={() => setSelectedSession(session)}
+                            className="w-full text-left px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                        >
+                            {label}
+                        </button>
+                    )}
+                />
             </div>
             {selectedSession && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={() => setSelectedSession(null)}>
