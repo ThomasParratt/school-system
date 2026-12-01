@@ -1,20 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import FullCalendar from "@fullcalendar/react";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import timeGridPlugin from "@fullcalendar/timegrid";
-import interactionPlugin from "@fullcalendar/interaction";
 import type {
   DateSelectArg,
   DatesSetArg,
   EventAddArg,
   EventClickArg,
-  EventContentArg,
   EventDropArg,
   EventInput
 } from "@fullcalendar/core";
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import { addCourseSession } from "../../services/courseService";
 import { getAllSessions, deleteSession, getSession, adminUpdateSession } from "../../services/sessionService";
+import { BASE_CALENDAR_OPTIONS, languageColour, sessionToEvent } from "../../lib/calendar";
 import type { Course, Session } from "../../types";
 import CrudModal from "./CrudModal";
 import { locationError, sessionTimesError, toSessionUpdate } from "../../lib/validation";
@@ -109,13 +106,14 @@ export default function Calendar({ token, courses }: CalendarProps) {
       setAdd(true);
   };
 
-  const getCourseTitle = useCallback(
+  const getCourse = useCallback(
       (courseId?: number) =>
           courseId === undefined
-              ? ""
-              : courses.find((course: Course) => course.id === courseId)?.title ?? "",
+              ? undefined
+              : courses.find((course: Course) => course.id === courseId),
       [courses]
   );
+  const getCourseTitle = (courseId?: number) => getCourse(courseId)?.title ?? "";
 
   /**
    * Load from backend (source of truth)
@@ -132,21 +130,14 @@ export default function Calendar({ token, courses }: CalendarProps) {
               ...(courseId ? { courseId } : {}),
           });
 
-          return data.map((session: CalendarSession) => ({
-              id: String(session.id),
-              title: getCourseTitle(session.courseId) || session.title || "",
-              start: session.startsAt,
-              end: session.endsAt ?? undefined,
-              extendedProps: {
-                  location: session.location,
-                  courseId: session.courseId,
-              },
-          }));
+          return data.map((session: CalendarSession) =>
+              sessionToEvent(session, getCourse(session.courseId), session.title)
+          );
       } catch (error) {
           console.error("Failed to load sessions:", error);
           return [];
       }
-  }, [token, range, selectedCourseId, getCourseTitle]);
+  }, [token, range, selectedCourseId, getCourse]);
 
 
   useEffect(() => {
@@ -192,6 +183,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       title,
       start: info.start,
       end,
+      color: languageColour(getCourse(courseId)?.language),
       extendedProps: {
         location: location.trim(),
         courseId,
@@ -316,29 +308,19 @@ export default function Calendar({ token, courses }: CalendarProps) {
     }
   }
 
-  const eventContent = (arg: EventContentArg) => {
-    const { title, start, end } = arg.event;
-    const { location } = arg.event.extendedProps;
-
-    return (
-      <div className="p-1">
-        <div>{title}</div>
-        <div>{location}</div>
-        <div>
-          {start?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}{" "}
-          -{" "}
-          {end?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="min-h-0 flex-1 flex flex-col">
       <div className="flex items-center justify-between mb-2">
         <h1 className="text-xl font-bold">Sessions</h1>
 
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          {selectedCourseId && (
+            <span
+              aria-hidden="true"
+              className="h-3 w-3 shrink-0 rounded-full"
+              style={{ backgroundColor: languageColour(getCourse(Number(selectedCourseId))?.language) }}
+            />
+          )}
           <select
             value={selectedCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
@@ -361,30 +343,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       </div>
       <div className="min-h-0 flex-1">
         <FullCalendar
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-          initialView="timeGridWeek"
-          buttonText={{ today: "Today" }}
-          dayHeaderContent={(arg) => {
-            const date = arg.date;
-            return `${arg.text.split(' ')[0]} ${date.getDate()}/${date.getMonth() + 1}`;
-          }}
-          height="100%"
-          allDaySlot={false}
-          firstDay={1}
-          slotMinTime="08:00:00"
-          slotMaxTime="22:00:00"
-          slotDuration="00:15:00"
-          slotLabelFormat={{
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-          }}
-          eventTimeFormat={{
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-          }}
-          eventBackgroundColor="#5759e9"
+          {...BASE_CALENDAR_OPTIONS}
           editable={true}
           selectable={true}
           selectMirror={true}
@@ -393,10 +352,8 @@ export default function Calendar({ token, courses }: CalendarProps) {
           select={handleSelect}
           eventAdd={handleEventAdd}
           eventClick={handleEventClick}
-          eventInteractive={true}
           eventDrop={handleEventDrop}
           eventResize={handleEventResize}
-          eventContent={eventContent}
         />
         {selectedCourseId && (<CrudModal
             open={!!add}
