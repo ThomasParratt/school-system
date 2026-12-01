@@ -36,7 +36,7 @@ export default function LessonList({ sessions, getCourseTitle, renderItem }: Pro
             {list.map((session, i) => (
                 <li
                     key={session.id}
-                    className={`mb-1 rounded ${highlightFirst && i === 0 ? "bg-indigo-50 ring-1 ring-indigo-200" : ""}`}
+                    className={`mb-1 rounded ${highlightFirst && i === 0 ? "bg-indigo-50 ring-1 ring-inset ring-indigo-200" : ""}`}
                 >
                     {renderItem(
                         session,

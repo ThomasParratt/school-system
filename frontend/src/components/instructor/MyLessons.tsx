@@ -6,6 +6,7 @@ import { locationError, toSessionUpdate } from "../../lib/validation";
 import { showError } from "../../lib/errors";
 import { updateSession } from "../../services/sessionService";
 import LessonList from "../LessonList";
+import ScrollArea from "../ScrollArea";
 
 export default function MyLessons({ token, courses, sessions, refreshSessions }: CalendarProps) {
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
@@ -38,7 +39,7 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-xl font-bold">My Lessons</h1>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <ScrollArea>
                 <LessonList
                     sessions={sessions}
                     getCourseTitle={getCourseTitle}
@@ -63,7 +64,7 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                         </div>
                     )}
                 />
-            </div>
+            </ScrollArea>
             <CrudModal
                 open={!!selectedSession}
                 onClose={() => setSelectedSession(null)}

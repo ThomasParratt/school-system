@@ -44,3 +44,28 @@
   max-height: 16rem;
   overflow-y: auto;
 }
+
+/* A thin scrollbar that stays visible whenever the content overflows, so a list
+   cut off mid-row visibly scrolls. Styling the ::-webkit-scrollbar parts also stops
+   macOS (Chrome, Safari) from hiding it until you scroll. Firefox uses the standard
+   properties instead, as Chrome ignores the -webkit- parts when those are set. */
+@utility scrollbar-visible {
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: #e5e7eb; /* gray-200 */
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #9ca3af; /* gray-400 */
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: #6b7280; /* gray-500 */
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: #9ca3af #e5e7eb;
+  }
+}
