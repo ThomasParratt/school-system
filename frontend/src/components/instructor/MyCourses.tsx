@@ -1,9 +1,10 @@
 import { useState } from "react";
-import edit from "../../../assets/edit.png";
 import type { Course, MyCoursesProps } from "../../types";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 export default function MyCourses({ courses }: MyCoursesProps) {
     const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+    useEscapeKey(selectedCourse !== null, () => setSelectedCourse(null));
 
     return (
         <div className="flex flex-col flex-1 min-h-0">
@@ -13,19 +14,14 @@ export default function MyCourses({ courses }: MyCoursesProps) {
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <ol>
                     {courses.map(course => (
-                        <li
-                            key={course.id}
-                            className="flex justify-between items-center mb-2"
-                        >
-                            <span>{course.title} {course.level}</span>
-
-                            <div className="flex items-center gap-3">
-                                <img 
-                                    onClick={() => setSelectedCourse(course)}
-                                    src={edit} alt="Edit" 
-                                    className="w-5 h-5 cursor-pointer hover:opacity-70" 
-                                />
-                            </div>
+                        <li key={course.id} className="mb-1">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedCourse(course)}
+                                className="w-full text-left px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                            >
+                                {course.title} {course.level}
+                            </button>
                         </li>
                     ))}
                 </ol>
@@ -35,6 +31,8 @@ export default function MyCourses({ courses }: MyCoursesProps) {
                     <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>
                     
                         <button
+                            type="button"
+                            aria-label="Close"
                             onClick={() => setSelectedCourse(null)}
                             className="absolute top-2 right-3 text-gray-500 hover:text-black"
                         >

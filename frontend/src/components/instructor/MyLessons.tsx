@@ -58,7 +58,9 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                             </div>
 
                             <div className="flex items-center gap-3">
-                                <img
+                                <button
+                                    type="button"
+                                    aria-label="Edit"
                                     onClick={() => {
                                         setSelectedSession(session);
                                         setEditForm({
@@ -67,10 +69,10 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                                             homework: session.homework ?? ""
                                         });
                                     }}
-                                    src={edit}
-                                    alt="Edit"
-                                    className="w-5 h-5 cursor-pointer hover:opacity-70"
-                                />
+                                    className="rounded cursor-pointer hover:opacity-70 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                                >
+                                    <img src={edit} alt="" className="w-5 h-5" />
+                                </button>
                             </div>
                             </li>
                     ))}

@@ -393,6 +393,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
           select={handleSelect}
           eventAdd={handleEventAdd}
           eventClick={handleEventClick}
+          eventInteractive={true}
           eventDrop={handleEventDrop}
           eventResize={handleEventResize}
           eventContent={eventContent}
@@ -478,6 +479,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
             </p>
             <div>
               <button
+                  type="button"
                   onClick={handleEventDelete}
                   className="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-400"
               >

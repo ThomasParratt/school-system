@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { Course, MyLessonsProps, Session } from "../../types";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 export default function MyLessons({ courses, sessions }: MyLessonsProps) {
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+    useEscapeKey(selectedSession !== null, () => setSelectedSession(null));
 
     const getCourseTitle = (courseId: number) =>
         courses.find((course: Course) => course.id === courseId)?.title ?? "";

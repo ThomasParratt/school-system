@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { Course, MyCoursesProps } from "../../types";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 export default function MyCourses({ courses }: MyCoursesProps) {
     const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+    useEscapeKey(selectedCourse !== null, () => setSelectedCourse(null));
 
     return (
         <div className="flex flex-col flex-1 min-h-0">
