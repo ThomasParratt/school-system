@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import timeGridPlugin from "@fullcalendar/timegrid";
-import interactionPlugin from "@fullcalendar/interaction";
-import type { EventContentArg, EventInput, EventClickArg } from "@fullcalendar/core";
+import type { EventInput, EventClickArg } from "@fullcalendar/core";
+import { BASE_CALENDAR_OPTIONS, sessionToEvent } from "../../lib/calendar";
 import type { Course, Session, MyLessonsProps } from "../../types";
 import { getMySession } from "../../services/sessionService";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
@@ -16,40 +14,15 @@ export default function MyStudentCalendar({ token, courses, sessions }: MyLesson
 
   const events = useMemo<EventInput[]>(
       () =>
-          sessions.map((session: CalendarSession) => ({
-              id: String(session.id),
-              title:
-                  courses.find(
-                      (course: Course) => course.id === session.courseId
-                  )?.title ??
-                  session.title ??
-                  "",
-              start: session.startsAt,
-              end: session.endsAt ?? undefined,
-              extendedProps: {
-                  location: session.location,
-                  courseId: session.courseId,
-              },
-          })),
+          sessions.map((session: CalendarSession) =>
+              sessionToEvent(
+                  session,
+                  courses.find((course: Course) => course.id === session.courseId),
+                  session.title
+              )
+          ),
       [courses, sessions]
   );
-
-  const eventContent = (arg: EventContentArg) => {
-    const { title, start, end } = arg.event;
-    const { location } = arg.event.extendedProps;
-
-    return (
-      <div className="p-1">
-        <div>{title}</div>
-        <div>{location}</div>
-        <div>
-          {start?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}{" "}
-          -{" "}
-          {end?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
-        </div>
-      </div>
-    );
-  };
 
   const handleEventClick = async (clickInfo: EventClickArg) => {
     const event = clickInfo.event;
@@ -61,36 +34,11 @@ export default function MyStudentCalendar({ token, courses, sessions }: MyLesson
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="min-h-0 flex-1">
         <FullCalendar
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-          initialView="timeGridWeek"
-          buttonText={{ today: "Today" }}
-          dayHeaderContent={(arg) => {
-            const date = arg.date;
-            return `${arg.text.split(' ')[0]} ${date.getDate()}/${date.getMonth() + 1}`;
-          }}
-          height="100%"
-          allDaySlot={false}
-          firstDay={1}
-          slotMinTime="08:00:00"
-          slotMaxTime="22:00:00"
-          slotDuration="00:15:00"
-          slotLabelFormat={{
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-          }}
-          eventTimeFormat={{
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-          }}
-          eventBackgroundColor="#5759e9"
+          {...BASE_CALENDAR_OPTIONS}
           selectable={true}
           selectMirror={true}
           events={events}
           eventClick={handleEventClick}
-          eventInteractive={true}
-          eventContent={eventContent}
         />
         {clickedSession && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={() => setClickedSession(null)}>
