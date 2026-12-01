@@ -343,6 +343,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       </div>
       <div className="min-h-0 flex-1">
         <FullCalendar
+          ref={calendarRef}
           {...BASE_CALENDAR_OPTIONS}
           editable={true}
           selectable={true}
