@@ -68,19 +68,45 @@ model Course {
 }
 
 model ClassSession {
-	id        Int      @id @default(autoincrement())
-	courseId  Int      @map("course_id")
-	location  String
-	startsAt  DateTime @map("starts_at")
-	endsAt    DateTime? @map("ends_at")
-	content   String?
-    homework  String?
-	createdAt DateTime @default(now()) @map("created_at")
+	id         Int      @id @default(autoincrement())
+	courseId   Int      @map("course_id")
+	locationId Int      @map("location_id")
+	startsAt   DateTime @map("starts_at")
+	// Defaults to 45 minutes after startsAt (one lesson) when a request leaves it out.
+	endsAt     DateTime @map("ends_at")
+	content    String?
+    homework   String?
+	createdAt  DateTime @default(now()) @map("created_at")
 
-	course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+	course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+	location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
 
 	@@unique([courseId, startsAt])
+	@@index([locationId])
 	@@map("class_sessions")
+}
+
+// Where sessions take place. Travel times between locations come from Digitransit,
+// using the coordinates looked up from the address.
+model Location {
+	id          Int       @id @default(autoincrement())
+	name        String    @unique
+	address     String?
+	latitude    Float?
+	longitude   Float?
+	// Online sessions are taught from teachFrom, or from the school when that is empty.
+	online      Boolean   @default(false)
+	// At most one location is the school (a partial unique index in the migration).
+	isSchool    Boolean   @default(false) @map("is_school")
+	teachFromId Int?      @map("teach_from_id")
+	createdAt   DateTime  @default(now()) @map("created_at")
+	updatedAt   DateTime  @updatedAt @map("updated_at")
+
+	teachFrom       Location?      @relation("TeachFrom", fields: [teachFromId], references: [id], onDelete: SetNull)
+	taughtFromHere  Location[]     @relation("TeachFrom")
+	sessions        ClassSession[]
+
+	@@map("locations")
 }
 
 model Enrollment {

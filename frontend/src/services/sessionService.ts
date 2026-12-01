@@ -1,4 +1,4 @@
-import type { ApiResponse, Session, SessionListQuery, UpdateSessionBody } from "../types";
+import type { ApiResponse, Session, SessionListQuery, UpdateMySessionBody, UpdateSessionBody } from "../types";
 import { apiFetch } from "./http";
 import { fetchAllPages, toQueryString } from "./query";
 
@@ -45,7 +45,7 @@ export function getMySession(
 export function updateSession(
     token: string | null,
     sessionId: number,
-    session: UpdateSessionBody
+    session: UpdateMySessionBody
 ): Promise<ApiResponse<"/users/me/sessions/{id}", "patch">> {
     return apiFetch(`/users/me/sessions/${sessionId}`, { method: "PATCH", token, body: session });
 }

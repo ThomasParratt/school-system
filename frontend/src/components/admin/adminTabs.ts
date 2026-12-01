@@ -5,6 +5,7 @@ export const ADMIN_TABS = [
   { id: "instructors", label: "Instructors" },
   { id: "students", label: "Students" },
   { id: "courses", label: "Courses" },
+  { id: "locations", label: "Locations" },
 ] as const;
 
 export type AdminTab = (typeof ADMIN_TABS)[number]["id"];

@@ -1,0 +1,52 @@
+// Dates as the school sees them. Days start at midnight in the school's time zone
+// (SCHOOL_TIME_ZONE, default Europe/Helsinki), not in UTC.
+
+export const SCHOOL_TIME_ZONE = process.env.SCHOOL_TIME_ZONE?.trim() || "Europe/Helsinki";
+
+/** The school-time calendar date of an instant, as YYYY-MM-DD. */
+function localDate(date: Date): string {
+  // en-CA formats dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: SCHOOL_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(date);
+}
+
+/** How far school time is ahead of UTC at an instant, in milliseconds. */
+function offsetMs(date: Date): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: SCHOOL_TIME_ZONE, hourCycle: "h23",
+      year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+    }).formatToParts(date).map(part => [part.type, Number(part.value)]),
+  ) as Record<string, number>;
+  const asUtc = Date.UTC(parts.year!, parts.month! - 1, parts.day!, parts.hour!, parts.minute!, parts.second!);
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** The instant a school-time date (YYYY-MM-DD) starts. */
+function midnight(day: string): Date {
+  const utcMidnight = new Date(`${day}T00:00:00Z`);
+  return new Date(utcMidnight.getTime() - offsetMs(utcMidnight));
+}
+
+/** The school-time day an instant falls on: [start, end). */
+export function schoolDay(date: Date): { start: Date; end: Date } {
+  const day = localDate(date);
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return { start: midnight(day), end: midnight(next.toISOString().slice(0, 10)) };
+}
+
+/** e.g. "12:45". */
+export function formatTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: SCHOOL_TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(date);
+}
+
+/** e.g. "Mon 7 Dec". */
+export function formatDay(date: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: SCHOOL_TIME_ZONE, weekday: "short", day: "numeric", month: "short",
+  }).format(date);
+}

@@ -19,6 +19,11 @@ export const SESSION_ORDER = [
   { id: "asc" },
 ] satisfies Prisma.ClassSessionOrderByWithRelationInput[];
 
+export const LOCATION_ORDER = [
+  { name: "asc" },
+  { id: "asc" },
+] satisfies Prisma.LocationOrderByWithRelationInput[];
+
 type Named = { id: number; firstName: string; secondName: string };
 type Timed = { id: number; startsAt: Date };
 

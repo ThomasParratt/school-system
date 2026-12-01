@@ -7,6 +7,9 @@ import { getMySession, updateSession } from "../../services/sessionService";
 import CrudModal from "../admin/CrudModal";
 import { locationError, toSessionUpdate } from "../../lib/validation";
 import { showError } from "../../lib/errors";
+import { saveWithScheduleCheck } from "../../lib/scheduleSave";
+import { useLocations } from "../../hooks/useLocations";
+import LocationSelect from "../LocationSelect";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "startsAt" | "endsAt"> & { title?: string };
 
@@ -24,22 +27,24 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
   );
   const [clickedSession, setClickedSession] = useState<Session | null>(null)
   const [editForm, setEditForm] = useState<Partial<Session>>({});
+  const { locations } = useLocations(token);
 
   async function handleUpdateSession(sessionId: number) {
       if (!token || !editForm) return;
-      const problem = locationError(editForm.location);
+      const problem = locationError(editForm.locationId);
       if (problem) {
           alert(problem);
           return;
       }
 
-      try {
-          await updateSession(token, sessionId, toSessionUpdate(editForm));
-          await refreshSessions();
-          setClickedSession(null);
-      } catch (err) {
-          showError(err);
-      }
+      // Instructors can't override a schedule conflict; the API's message says why.
+      const saved = await saveWithScheduleCheck(
+          () => updateSession(token, sessionId, toSessionUpdate(editForm)),
+          { canOverride: false }
+      );
+      if (!saved) return;
+      await refreshSessions();
+      setClickedSession(null);
   }
 
   const handleEventClick = async (clickInfo: EventClickArg) => {
@@ -56,7 +61,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
 
       setClickedSession(session.data);
       setEditForm({
-          location: session.data.location,
+          locationId: session.data.locationId,
           content: session.data.content ?? "",
           homework: session.data.homework ?? ""
       });
@@ -86,15 +91,10 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
             </h2>
             <p className="flex justify-between items-center mb-2">
                 <strong>Location</strong>
-                <input
-                    value={editForm.location || ""}
-                    onChange={(e) =>
-                        setEditForm(prev => ({
-                            ...prev!,
-                            location: e.target.value
-                        }))
-                    }
-                    className="border border-gray-200 rounded p-1 w-64"
+                <LocationSelect
+                    locations={locations}
+                    value={editForm.locationId}
+                    onChange={(locationId) => setEditForm(prev => ({ ...prev, locationId }))}
                 />
             </p>
             <p className="flex justify-between items-center mb-2">

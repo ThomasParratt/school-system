@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import app from "../../../src/app.js";
 import { createCourse } from "../factories/courseFactory.js";
 import { createSession } from "../factories/sessionFactory.js";
+import { createLocation } from "../factories/locationFactory.js";
 import { createUser } from "../factories/userFactory.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 import { loginAsAdmin, loginAsInstructor } from "../helpers/auth.js";
@@ -245,30 +246,31 @@ describe("behavioral validation and error contracts", () => {
       const token = await loginAsAdmin();
       const course = await createCourse();
       const startsAt = "2026-06-01T10:00:00.000Z";
+      const locationId = (await createLocation()).id;
 
       const invalidDate = await request(app)
         .post(`/courses/${course.id}/sessions`)
         .set("Authorization", `Bearer ${token}`)
-        .send({ location: "Room 1", startsAt: "not-a-date" });
+        .send({ locationId, startsAt: "not-a-date" });
       expectError(invalidDate, 400, "VALIDATION_ERROR");
 
       const noTimeZone = await request(app)
         .post(`/courses/${course.id}/sessions`)
         .set("Authorization", `Bearer ${token}`)
-        .send({ location: "Room 1", startsAt: "2026-06-01T10:00:00" });
+        .send({ locationId, startsAt: "2026-06-01T10:00:00" });
       expectError(noTimeZone, 400, "VALIDATION_ERROR");
 
       const blankContent = await request(app)
         .post(`/courses/${course.id}/sessions`)
         .set("Authorization", `Bearer ${token}`)
-        .send({ location: "Room 1", startsAt, content: " " });
+        .send({ locationId, startsAt, content: " " });
       expectError(blankContent, 400, "VALIDATION_ERROR");
 
       const reversed = await request(app)
         .post(`/courses/${course.id}/sessions`)
         .set("Authorization", `Bearer ${token}`)
         .send({
-          location: "Room 1",
+          locationId,
           startsAt,
           endsAt: "2026-06-01T09:00:00.000Z",
         });
@@ -277,13 +279,13 @@ describe("behavioral validation and error contracts", () => {
       const first = await request(app)
         .post(`/courses/${course.id}/sessions`)
         .set("Authorization", `Bearer ${token}`)
-        .send({ location: "Room 1", startsAt });
+        .send({ locationId, startsAt });
       expect(first.status).toBe(201);
 
       const duplicate = await request(app)
         .post(`/courses/${course.id}/sessions`)
         .set("Authorization", `Bearer ${token}`)
-        .send({ location: "Room 2", startsAt });
+        .send({ locationId, startsAt });
       expectError(duplicate, 409, "SESSION_EXISTS");
     });
 
@@ -297,7 +299,7 @@ describe("behavioral validation and error contracts", () => {
       const patch = await request(app)
         .patch(path)
         .set("Authorization", `Bearer ${token}`)
-        .send({ location: "Missing" });
+        .send({ content: "Missing" });
       expectError(patch, 404, "SESSION_NOT_FOUND");
 
       const remove = await request(app).delete(path).set("Authorization", `Bearer ${token}`);
@@ -309,11 +311,17 @@ describe("behavioral validation and error contracts", () => {
       const session = await createSession();
       const path = `/sessions/${session.id}`;
 
-      const blankLocation = await request(app)
+      const invalidLocation = await request(app)
         .patch(path)
         .set("Authorization", `Bearer ${token}`)
-        .send({ location: "  " });
-      expectError(blankLocation, 400, "VALIDATION_ERROR");
+        .send({ locationId: 0 });
+      expectError(invalidLocation, 400, "VALIDATION_ERROR");
+
+      const missingLocation = await request(app)
+        .patch(path)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ locationId: 999999999 });
+      expectError(missingLocation, 400, "LOCATION_NOT_FOUND");
 
       const lowercaseDate = await request(app)
         .patch(path)

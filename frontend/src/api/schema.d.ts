@@ -607,7 +607,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update a session taught by the logged-in instructor */
+        /**
+         * Update a session taught by the logged-in instructor
+         * @description An instructor can't override a schedule conflict (see ScheduleConflict).
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -631,6 +634,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: components["schemas"]["ClassSession"];
+                            warnings?: components["schemas"]["Warnings"];
                         };
                     };
                 };
@@ -668,6 +672,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Schedule conflict or duplicate start time */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleConflict"];
                     };
                 };
                 /** @description Server error */
@@ -1394,7 +1407,10 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update course information (admin only) */
+        /**
+         * Update course information (admin only)
+         * @description A new instructorId is checked against that instructor's schedule: each of the course's sessions that hasn't ended must fit their day (see ScheduleConflict). The first conflict found is answered.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -1412,6 +1428,8 @@ export interface paths {
                         level?: components["schemas"]["Level"];
                         material?: components["schemas"]["NonEmptyString"];
                         instructorId?: components["schemas"]["Id"];
+                        /** @description Give the course to the new instructor even if its sessions conflict with theirs. Skips the check. */
+                        ignoreConflicts?: boolean;
                     };
                 };
             };
@@ -1424,6 +1442,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: components["schemas"]["Course"];
+                            warnings?: components["schemas"]["Warnings"];
                         };
                     };
                 };
@@ -1461,6 +1480,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The new instructor can't teach the course's sessions */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleConflict"];
                     };
                 };
                 /** @description Server error */
@@ -1647,12 +1675,14 @@ export interface paths {
                     "application/json": {
                         /** @description Ignored; the course comes from the path. */
                         courseId?: number;
-                        location: components["schemas"]["NonEmptyString"];
+                        locationId: components["schemas"]["Id"];
                         startsAt: components["schemas"]["DateTime"];
                         /** Format: date-time */
                         endsAt?: string | null;
                         content?: string | null;
                         homework?: string | null;
+                        /** @description Save even if the session conflicts with the instructor's other sessions. Skips the check. */
+                        ignoreConflicts?: boolean;
                     };
                 };
             };
@@ -1665,10 +1695,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: components["schemas"]["ClassSession"];
+                            warnings?: components["schemas"]["Warnings"];
                         };
                     };
                 };
-                /** @description Invalid input */
+                /** @description Invalid input, or LOCATION_NOT_FOUND */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1702,6 +1733,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Schedule conflict or duplicate start time */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleConflict"];
                     };
                 };
                 /** @description Server error */
@@ -1918,7 +1958,7 @@ export interface paths {
         };
         /**
          * List sessions, a page at a time
-         * @description Ordered by start time. q matches the location, content or homework. from and to pick sessions by when they start: from is included and to is not, so a calendar can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise).
+         * @description Ordered by start time. q matches the location's name, content or homework. from and to pick sessions by when they start: from is included and to is not, so a calendar can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise).
          */
         get: {
             parameters: {
@@ -2144,7 +2184,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update session information (admin or instructor only) */
+        /** Update a session */
         patch: {
             parameters: {
                 query?: never;
@@ -2156,7 +2196,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SessionUpdate"];
+                    "application/json": components["schemas"]["AdminSessionUpdate"];
                 };
             };
             responses: {
@@ -2168,6 +2208,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: components["schemas"]["ClassSession"];
+                            warnings?: components["schemas"]["Warnings"];
                         };
                     };
                 };
@@ -2207,6 +2248,342 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Schedule conflict or duplicate start time */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleConflict"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every location
+         * @description Ordered by name. Not paged; a school has a handful.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description All locations */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Location"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires admin or instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a location */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LocationFields"] & {
+                        name: components["schemas"]["NonEmptyString"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Location created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Location"];
+                            warnings?: components["schemas"]["Warnings"];
+                        };
+                    };
+                };
+                /** @description Invalid input, or ADDRESS_NOT_FOUND */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description LOCATION_EXISTS: a location with this name exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a location
+         * @description Only a location no session uses (LOCATION_IN_USE otherwise). Online locations taught from it go back to being taught from the school.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Location deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid ID */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Location not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description LOCATION_IN_USE: sessions take place here */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Update a location
+         * @description At least one field is needed (EMPTY_UPDATE otherwise).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LocationFields"];
+                };
+            };
+            responses: {
+                /** @description Location updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Location"];
+                            warnings?: components["schemas"]["Warnings"];
+                        };
+                    };
+                };
+                /** @description Invalid input, or ADDRESS_NOT_FOUND */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Location not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description LOCATION_EXISTS: a location with this name exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Server error */
                 500: {
                     headers: {
@@ -2239,11 +2616,14 @@ export interface components {
         Language: "English" | "Finnish" | "Swedish" | "Russian" | "German" | "French";
         /** @enum {string} */
         Level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
-        /** @description Fields to change; at least one is needed (EMPTY_UPDATE otherwise). The session's end, new or kept, must be after its start. */
+        /** @description Fields to change; at least one is needed (EMPTY_UPDATE otherwise). The session's end, new or kept, must be after its start. A new locationId must exist (LOCATION_NOT_FOUND otherwise). A change of location or time is checked against the instructor's other sessions; see ScheduleConflict. */
         SessionUpdate: {
-            location?: components["schemas"]["NonEmptyString"];
+            locationId?: components["schemas"]["Id"];
             startsAt?: components["schemas"]["DateTime"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description null sets the end to one lesson (45 minutes) after the start.
+             */
             endsAt?: string | null;
             content?: string | null;
             homework?: string | null;
@@ -2296,15 +2676,45 @@ export interface components {
         ClassSession: {
             id: number;
             courseId: number;
+            locationId: number;
+            /** @description The location's name, for display. */
             location: string;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
-            endsAt?: string | null;
+            endsAt: string;
             content?: string | null;
             homework?: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        AdminSessionUpdate: components["schemas"]["SessionUpdate"] & {
+            /** @description Save even if the change conflicts with the instructor's other sessions (INSTRUCTOR_DOUBLE_BOOKED, INSUFFICIENT_TRAVEL_TIME). Skips the check. */
+            ignoreConflicts?: boolean;
+        };
+        /** @description What couldn't be checked, e.g. travel time when Digitransit can't be reached or a location has no address it can find. The change was saved anyway. */
+        Warnings: string[];
+        Location: {
+            id: number;
+            name: string;
+            /** @description A street address in Finland. Null for online locations, or when not known yet. */
+            address: string | null;
+            /** @description Looked up from the address. Null when there is no address or it couldn't be looked up yet. */
+            latitude: number | null;
+            longitude: number | null;
+            online: boolean;
+            /** @description The school. Online sessions are taught from it unless teachFromId says otherwise. */
+            isSchool: boolean;
+            /** @description For an online location, where its sessions are taught from. Null means the school. */
+            teachFromId: number | null;
+        };
+        /** @description An online location has no address and can't be the school; only an online location has a teachFromId, which must be a location that isn't online. Making a location the school stops the previous one being it. A new address is looked up with Digitransit: ADDRESS_NOT_FOUND if it can't be found, or a warning if Digitransit can't be reached (the location is saved without coordinates). */
+        LocationFields: {
+            name?: components["schemas"]["NonEmptyString"];
+            address?: string | null;
+            online?: boolean;
+            isSchool?: boolean;
+            teachFromId?: number | null;
         };
         CourseWithInstructor: components["schemas"]["Course"] & {
             instructor: {
@@ -2326,6 +2736,8 @@ export interface components {
             page: number;
             limit: number;
         };
+        /** @description 409 when a new or moved session doesn't fit the instructor's day. Codes: INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before, or on to the session after, on the same day, by public transport or on foot, according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed. Also SESSION_EXISTS (the course already has a session at that start time). */
+        ScheduleConflict: components["schemas"]["Error"];
         Error: {
             error: {
                 message: string;

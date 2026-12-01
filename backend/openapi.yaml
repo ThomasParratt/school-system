@@ -83,14 +83,17 @@ components:
     SessionUpdate:
       description: >
         Fields to change; at least one is needed (EMPTY_UPDATE otherwise). The session's
-        end, new or kept, must be after its start.
+        end, new or kept, must be after its start. A new locationId must exist
+        (LOCATION_NOT_FOUND otherwise). A change of location or time is checked against
+        the instructor's other sessions; see ScheduleConflict.
       type: object
       properties:
-        location:
-          $ref: "#/components/schemas/NonEmptyString"
+        locationId:
+          $ref: "#/components/schemas/Id"
         startsAt:
           $ref: "#/components/schemas/DateTime"
         endsAt:
+          description: null sets the end to one lesson (45 minutes) after the start.
           type: string
           nullable: true
           format: date-time
@@ -206,7 +209,7 @@ components:
 
     ClassSession:
       type: object
-      required: [id, courseId, location, startsAt, createdAt]
+      required: [id, courseId, locationId, location, startsAt, endsAt, createdAt]
       properties:
         id:
           type: integer
@@ -214,14 +217,17 @@ components:
         courseId:
           type: integer
           minimum: 1
+        locationId:
+          type: integer
+          minimum: 1
         location:
+          description: The location's name, for display.
           type: string
         startsAt:
           type: string
           format: date-time
         endsAt:
           type: string
-          nullable: true
           format: date-time
         content:
           type: string
@@ -232,6 +238,80 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    AdminSessionUpdate:
+      allOf:
+        - $ref: "#/components/schemas/SessionUpdate"
+        - type: object
+          properties:
+            ignoreConflicts:
+              description: >
+                Save even if the change conflicts with the instructor's other sessions
+                (INSTRUCTOR_DOUBLE_BOOKED, INSUFFICIENT_TRAVEL_TIME). Skips the check.
+              type: boolean
+
+    Warnings:
+      description: >
+        What couldn't be checked, e.g. travel time when Digitransit can't be reached or
+        a location has no address it can find. The change was saved anyway.
+      type: array
+      items:
+        type: string
+
+    Location:
+      type: object
+      required: [id, name, address, latitude, longitude, online, isSchool, teachFromId]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        address:
+          description: A street address in Finland. Null for online locations, or when not known yet.
+          type: string
+          nullable: true
+        latitude:
+          description: Looked up from the address. Null when there is no address or it couldn't be looked up yet.
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        online:
+          type: boolean
+        isSchool:
+          description: The school. Online sessions are taught from it unless teachFromId says otherwise.
+          type: boolean
+        teachFromId:
+          description: For an online location, where its sessions are taught from. Null means the school.
+          type: integer
+          nullable: true
+
+    LocationFields:
+      description: >
+        An online location has no address and can't be the school; only an online
+        location has a teachFromId, which must be a location that isn't online. Making a
+        location the school stops the previous one being it. A new address is looked up
+        with Digitransit: ADDRESS_NOT_FOUND if it can't be found, or a warning if
+        Digitransit can't be reached (the location is saved without coordinates).
+      type: object
+      properties:
+        name:
+          $ref: "#/components/schemas/NonEmptyString"
+        address:
+          type: string
+          nullable: true
+          pattern: "\\S"
+        online:
+          type: boolean
+        isSchool:
+          type: boolean
+        teachFromId:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 2147483647
 
     CourseWithInstructor:
       allOf:
@@ -282,6 +362,17 @@ components:
         limit:
           type: integer
           minimum: 1
+
+    ScheduleConflict:
+      description: >
+        409 when a new or moved session doesn't fit the instructor's day. Codes:
+        INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and
+        INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before,
+        or on to the session after, on the same day, by public transport or on foot,
+        according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed.
+        Also SESSION_EXISTS (the course already has a session at that start time).
+      allOf:
+        - $ref: "#/components/schemas/Error"
 
     Error:
       type: object
@@ -726,6 +817,7 @@ paths:
 
     patch:
       summary: Update a session taught by the logged-in instructor
+      description: An instructor can't override a schedule conflict (see ScheduleConflict).
       security:
         - bearerAuth: [instructor]
       parameters:
@@ -751,6 +843,8 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/ClassSession"
+                  warnings:
+                    $ref: "#/components/schemas/Warnings"
 
         "400":
           description: Invalid ID/body
@@ -779,6 +873,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+        "409":
+          description: Schedule conflict or duplicate start time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleConflict"
 
         "500":
           description: Server error
@@ -1293,6 +1394,10 @@ paths:
 
     patch:
       summary: Update course information (admin only)
+      description: >
+        A new instructorId is checked against that instructor's schedule: each of the
+        course's sessions that hasn't ended must fit their day (see ScheduleConflict).
+        The first conflict found is answered.
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1318,6 +1423,9 @@ paths:
                   $ref: "#/components/schemas/NonEmptyString"
                 instructorId:
                   $ref: "#/components/schemas/Id"
+                ignoreConflicts:
+                  description: Give the course to the new instructor even if its sessions conflict with theirs. Skips the check.
+                  type: boolean
 
       responses:
         "200":
@@ -1330,6 +1438,8 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/Course"
+                  warnings:
+                    $ref: "#/components/schemas/Warnings"
         
         "400":
           description: Invalid input
@@ -1358,6 +1468,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+        "409":
+          description: The new instructor can't teach the course's sessions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleConflict"
 
         "500":
           description: Server error
@@ -1563,14 +1680,17 @@ paths:
           application/json:
             schema:
               type: object
-              required: [location, startsAt]
-              description: endsAt, when given, must be after startsAt.
+              required: [locationId, startsAt]
+              description: >
+                endsAt defaults to one lesson (45 minutes) after startsAt and, when given,
+                must be after it. The session is checked against the instructor's other
+                sessions; see ScheduleConflict.
               properties:
                 courseId:
                   type: integer
                   description: Ignored; the course comes from the path.
-                location:
-                  $ref: "#/components/schemas/NonEmptyString"
+                locationId:
+                  $ref: "#/components/schemas/Id"
                 startsAt:
                   $ref: "#/components/schemas/DateTime"
                 endsAt:
@@ -1586,6 +1706,9 @@ paths:
                   type: string
                   nullable: true
                   pattern: "\\S"
+                ignoreConflicts:
+                  description: Save even if the session conflicts with the instructor's other sessions. Skips the check.
+                  type: boolean
       responses:
         "201":
           description: Session created
@@ -1597,9 +1720,11 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/ClassSession"
+                  warnings:
+                    $ref: "#/components/schemas/Warnings"
 
         "400":
-          description: Invalid input
+          description: Invalid input, or LOCATION_NOT_FOUND
           content:
             application/json:
               schema:
@@ -1625,6 +1750,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+        "409":
+          description: Schedule conflict or duplicate start time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleConflict"
 
         "500":
           description: Server error
@@ -1778,7 +1910,7 @@ paths:
     get:
       summary: List sessions, a page at a time
       description: >
-        Ordered by start time. q matches the location, content or homework. from and to
+        Ordered by start time. q matches the location's name, content or homework. from and to
         pick sessions by when they start: from is included and to is not, so a calendar
         can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise).
       security:
@@ -1898,7 +2030,7 @@ paths:
                 $ref: "#/components/schemas/Error"
 
     patch:
-      summary: Update session information (admin or instructor only)
+      summary: Update a session
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1912,7 +2044,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SessionUpdate"
+              $ref: "#/components/schemas/AdminSessionUpdate"
       
       responses:
         "200":
@@ -1925,6 +2057,8 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/ClassSession"
+                  warnings:
+                    $ref: "#/components/schemas/Warnings"
         
         "400":
           description: Invalid input
@@ -1953,6 +2087,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+        "409":
+          description: Schedule conflict or duplicate start time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleConflict"
 
         "500":
           description: Server error
@@ -2011,6 +2152,256 @@ paths:
 
         "404":
           description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /locations:
+    get:
+      summary: List every location
+      description: Ordered by name. Not paged; a school has a handful.
+      security:
+        - bearerAuth: [admin, instructor]
+      responses:
+        "200":
+          description: All locations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Location"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires admin or instructor role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    post:
+      summary: Create a location
+      security:
+        - bearerAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/LocationFields"
+                - type: object
+                  required: [name]
+                  properties:
+                    name:
+                      $ref: "#/components/schemas/NonEmptyString"
+      responses:
+        "201":
+          description: Location created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Location"
+                  warnings:
+                    $ref: "#/components/schemas/Warnings"
+
+        "400":
+          description: Invalid input, or ADDRESS_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: "LOCATION_EXISTS: a location with this name exists"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /locations/{id}:
+    patch:
+      summary: Update a location
+      description: At least one field is needed (EMPTY_UPDATE otherwise).
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationFields"
+      responses:
+        "200":
+          description: Location updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Location"
+                  warnings:
+                    $ref: "#/components/schemas/Warnings"
+
+        "400":
+          description: Invalid input, or ADDRESS_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "404":
+          description: Location not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: "LOCATION_EXISTS: a location with this name exists"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    delete:
+      summary: Delete a location
+      description: >
+        Only a location no session uses (LOCATION_IN_USE otherwise). Online locations
+        taught from it go back to being taught from the school.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Location deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+
+        "400":
+          description: Invalid ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "404":
+          description: Location not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: "LOCATION_IN_USE: sessions take place here"
           content:
             application/json:
               schema:

@@ -5,6 +5,7 @@ import { prisma } from "../../../src/lib/prisma.js";
 import { createUser } from "../factories/userFactory.js";
 import { createCourse } from "../factories/courseFactory.js";
 import { createSession } from "../factories/sessionFactory.js";
+import { createLocation } from "../factories/locationFactory.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
 async function loginAs(user: { email: string }) {
@@ -20,8 +21,10 @@ describe("PATCH /users/me/sessions/:id", () => {
   let otherInstructor: Awaited<ReturnType<typeof createUser>>;
   let ownSessionId: number;
   let otherSessionId: number;
+  let room202: number;
 
   beforeEach(async () => {
+    room202 = (await createLocation({ name: "Room 202" })).id;
     instructor = await createUser({ role: "instructor" });
     otherInstructor = await createUser({ role: "instructor" });
 
@@ -42,7 +45,7 @@ describe("PATCH /users/me/sessions/:id", () => {
     const response = await request(app)
       .patch(`/users/me/sessions/${ownSessionId}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ location: "Room 202" });
+      .send({ locationId: room202 });
 
     expect(response.status).toBe(200);
     expect(response.body.data.location).toBe("Room 202");
@@ -54,16 +57,16 @@ describe("PATCH /users/me/sessions/:id", () => {
     const response = await request(app)
       .patch(`/users/me/sessions/${otherSessionId}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ location: "Room 202" });
+      .send({ locationId: room202 });
 
     const session = await prisma.classSession.findUnique({
       where: { id: otherSessionId },
-      select: { location: true },
+      select: { locationId: true },
     });
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe("SESSION_NOT_FOUND");
-    expect(session?.location).not.toBe("Room 202");
+    expect(session?.locationId).not.toBe(room202);
   });
 
   it("does not leak database errors", async () => {
@@ -74,7 +77,7 @@ describe("PATCH /users/me/sessions/:id", () => {
     const response = await request(app)
       .patch(`/users/me/sessions/${ownSessionId}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ location: "Room 202" });
+      .send({ locationId: room202 });
 
     expect(response.status).toBe(500);
     expect(response.body.error).toEqual({ message: expect.any(String), code: "UPDATE_SESSION_ERROR" });

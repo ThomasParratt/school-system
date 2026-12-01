@@ -46,7 +46,14 @@ Root: `npm run typecheck` (both apps), `npm test` (backend tests).
 `frontend/src/api/schema.d.ts` is generated (`npm run gen:api`). Don't edit it by hand. After any `openapi.yaml` change, regenerate it and commit it, or CI fails. `frontend/src/types.ts` derives the app's types from it (`ApiResponse<"/courses", "get">`, `ApiRequest<...>`).
 
 ### List ordering
-Every list endpoint must use an explicit order from `src/lib/order.ts` (`USER_ORDER`, `COURSE_ORDER`, `SESSION_ORDER`), or `byName`/`byStart` when combining rows in code. `tests/integration/ordering/listOrder.test.ts` covers this.
+Every list endpoint must use an explicit order from `src/lib/order.ts` (`USER_ORDER`, `COURSE_ORDER`, `SESSION_ORDER`, `LOCATION_ORDER`), or `byName`/`byStart` when combining rows in code. `tests/integration/ordering/listOrder.test.ts` covers this.
+
+### Locations and the schedule check
+Sessions have a `locationId` (a `Location` row that admins manage on the Locations tab). The API also answers `location`, the location's name, for display. A session's `endsAt` defaults to 45 minutes (one lesson) after `startsAt`.
+
+Creating or moving a session (`POST /courses/{id}/sessions`, `PATCH /sessions/{id}`, `PATCH /users/me/sessions/{id}`) runs `checkSchedule` (`src/lib/schedule.ts`) against the instructor's other sessions. It answers 409 `INSTRUCTOR_DOUBLE_BOOKED` for an overlap, or `INSUFFICIENT_TRAVEL_TIME` when the earlier or later session that day is somewhere the instructor can't reach with `TRAVEL_BUFFER_MINUTES` (10) to spare. Giving a course a new instructor (`PATCH /courses/{id}`) runs the same check on each of its sessions that hasn't ended (`checkReassignment`). Admins can resend with `ignoreConflicts: true`; instructors can't. Online sessions count as taught from the location's `teachFrom`, or from the location with `isSchool`.
+
+Travel times and address lookups come from Digitransit (`src/lib/travel.ts`): public transport or walking, whichever arrives first. It needs `DIGITRANSIT_API_KEY`. Without the key, or when Digitransit can't answer, the change is saved and the response carries `warnings`, which the frontend shows. Tests never call Digitransit: `tests/setup.ts` unsets the key, and tests install `FakeTravelService` with `useFakeTravel()` (`tests/integration/helpers/travel.ts`).
 
 ### Auth and roles
 Roles are `admin`, `instructor` and `student` (Prisma `Role` enum, `AUTH_ROLES` in `src/lib/auth.ts`). The JWT payload is `{ id, role, mustChangePassword }` and expires after 1h. `JWT_SECRET` must be set or the backend won't start. The frontend keeps the token in `AuthContext`, and `components/Login.tsx` renders `AdminDash`, `InstructorDash` or `StudentDash` based on the role.
@@ -57,7 +64,7 @@ Users an admin creates (`POST /users`) get `mustChangePassword = true`. While th
 Services in `frontend/src/services/` call `/api/...`. The Vite dev server proxies `/api` to `http://backend:3000` and strips the prefix, and `nginx.conf` does the same in production. Admin CRUD screens share `hooks/useCrud.ts` with `CrudList`/`CrudModal`.
 
 ### Tests
-The backend tests are integration tests only: supertest against the exported `app` (`src/app.ts`; `src/index.ts` only calls listen). They run serially (`fileParallelism: false`) against the real test DB. Build data with `tests/integration/factories/*`, get tokens with `helpers/auth.ts` (`loginAsAdmin` etc.; factory users have the password `password`), and call `cleanupTestData()` in `afterEach`.
+The backend tests are integration tests (apart from `tests/unit/digitransit.test.ts`, which checks the Digitransit client with `fetch` faked): supertest against the exported `app` (`src/app.ts`; `src/index.ts` only calls listen). They run serially (`fileParallelism: false`) against the real test DB. Build data with `tests/integration/factories/*`, get tokens with `helpers/auth.ts` (`loginAsAdmin` etc.; factory users have the password `password`), and call `cleanupTestData()` in `afterEach`.
 
 ## Git hooks and CI
 

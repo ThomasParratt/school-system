@@ -4,13 +4,16 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { loginAsAdmin, loginAsStudent } from "../helpers/auth.js";
 import { createCourse } from "../factories/courseFactory.js";
 import { createSession } from "../factories/sessionFactory.js";
+import { createLocation } from "../factories/locationFactory.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
 describe("GET and POST /courses/:id/sessions", () => {
   let courseId: number;
   let sessionId: number;
+  let locationId: number;
 
   beforeEach(async () => {
+    locationId = (await createLocation({ name: "Room 201" })).id;
     const course = await createCourse();
     const session = await createSession({ courseId: course.id });
 
@@ -42,13 +45,14 @@ describe("GET and POST /courses/:id/sessions", () => {
       .post(`/courses/${courseId}/sessions`)
       .set("Authorization", `Bearer ${token}`)
       .send({
-        location: "Room 201",
+        locationId,
         startsAt: "2026-06-01T10:00:00.000Z",
         endsAt: "2026-06-01T11:00:00.000Z",
       });
 
     expect(response.status).toBe(201);
     expect(response.body.data.courseId).toBe(courseId);
+    expect(response.body.data.locationId).toBe(locationId);
     expect(response.body.data.location).toBe("Room 201");
     expect(response).toSatisfyApiSpec();
   });
@@ -67,7 +71,7 @@ describe("GET and POST /courses/:id/sessions", () => {
       .post(`/courses/${courseId}/sessions`)
       .set("Authorization", `Bearer ${token}`)
       .send({
-        location: "Room 201",
+        locationId,
         startsAt: "2026-06-01T10:00:00.000Z",
       });
 

@@ -31,3 +31,6 @@ if (typeof jestOpenAPI !== "function") {
 }
 
 jestOpenAPI(spec);
+// Tests never call the real Digitransit API: without a key every lookup is
+// "unavailable", and tests that need travel times install a fake (helpers/travel.ts).
+delete process.env.DIGITRANSIT_API_KEY;

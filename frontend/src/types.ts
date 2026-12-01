@@ -20,6 +20,7 @@ export type CourseListItem = Schemas["CourseListItem"];
 export type UserListItem = Schemas["UserListItem"];
 export type CourseWithInstructor = Schemas["CourseWithInstructor"];
 export type Session = Schemas["ClassSession"];
+export type Location = Schemas["Location"];
 export type Enrollment = Schemas["Enrollment"];
 export type PageMeta = Schemas["PageMeta"];
 
@@ -59,6 +60,10 @@ export type CreateCourseBody = ApiRequest<"/courses", "post">;
 export type UpdateCourseBody = ApiRequest<"/courses/{id}", "patch">;
 export type CreateSessionBody = ApiRequest<"/courses/{id}/sessions", "post">;
 export type UpdateSessionBody = ApiRequest<"/sessions/{id}", "patch">;
+/** The instructor's own session update: the same fields, but no ignoreConflicts. */
+export type UpdateMySessionBody = ApiRequest<"/users/me/sessions/{id}", "patch">;
+export type CreateLocationBody = ApiRequest<"/locations", "post">;
+export type UpdateLocationBody = ApiRequest<"/locations/{id}", "patch">;
 
 /**
  * An error body. Looser than the spec's Error schema on purpose: a failed request
@@ -77,6 +82,16 @@ export type ApiErrorResponse = {
 
 /** The add/edit form for a student or instructor; enrollments are the user's courses. */
 export type UserForm = Partial<CreateUserBody> & { enrollments?: Course[] };
+
+/** The add/edit form for a location. */
+export type LocationForm = {
+    name: string;
+    address: string;
+    online: boolean;
+    isSchool: boolean;
+    /** For an online location; null is the school. */
+    teachFromId: number | null;
+};
 
 /** The add/edit form for a course; enrollments are its students. */
 export type CourseForm = Partial<CreateCourseBody> & { enrollments?: User[] };
