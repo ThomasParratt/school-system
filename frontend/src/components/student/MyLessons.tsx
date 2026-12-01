@@ -1,5 +1,4 @@
 import { useState } from "react";
-import edit from "../../../assets/edit.png";
 import type { Course, MyLessonsProps, Session } from "../../types";
 
 export default function MyLessons({ courses, sessions }: MyLessonsProps) {
@@ -18,29 +17,21 @@ export default function MyLessons({ courses, sessions }: MyLessonsProps) {
                     {[...sessions]
                         .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
                         .map(session => (
-                            <li
-                            key={session.id}
-                            className="flex justify-between items-center mb-2"
-                            >
-                            <div className="flex items-center gap-4">
-                                <span>{getCourseTitle(session.courseId)}</span>
-                                <span>
-                                {new Date(session.startsAt).toLocaleString("en-GB", {
-                                    dateStyle: "short",
-                                    timeStyle: "short",
-                                    hour12: false,
-                                })}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center gap-3">
-                                <img
+                            <li key={session.id} className="mb-1">
+                                <button
+                                    type="button"
                                     onClick={() => setSelectedSession(session)}
-                                    src={edit}
-                                    alt="Edit"
-                                    className="w-5 h-5 cursor-pointer hover:opacity-70"
-                                />
-                            </div>
+                                    className="w-full text-left flex items-center gap-4 px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                                >
+                                    <span>{getCourseTitle(session.courseId)}</span>
+                                    <span>
+                                        {new Date(session.startsAt).toLocaleString("en-GB", {
+                                            dateStyle: "short",
+                                            timeStyle: "short",
+                                            hour12: false,
+                                        })}
+                                    </span>
+                                </button>
                             </li>
                     ))}
                 </ol>
@@ -50,6 +41,8 @@ export default function MyLessons({ courses, sessions }: MyLessonsProps) {
                     <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>
                     
                         <button
+                            type="button"
+                            aria-label="Close"
                             onClick={() => setSelectedSession(null)}
                             className="absolute top-2 right-3 text-gray-500 hover:text-black"
                         >
