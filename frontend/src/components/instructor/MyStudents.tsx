@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MyStudentsProps, User } from "../../types";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
+import ScrollArea from "../ScrollArea";
 
 export default function MyStudents({ users }: MyStudentsProps) {
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -11,7 +12,7 @@ export default function MyStudents({ users }: MyStudentsProps) {
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-xl font-bold">My Students</h1>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <ScrollArea>
                 <ol>
                     {users.map(user => (
                         <li key={user.id} className="mb-1">
@@ -20,12 +21,14 @@ export default function MyStudents({ users }: MyStudentsProps) {
                                 onClick={() => setSelectedUser(user)}
                                 className="w-full text-left px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
                             >
-                                {user.secondName}, {user.firstName}
+                                <span className="block truncate" title={`${user.secondName}, ${user.firstName}`}>
+                                    {user.secondName}, {user.firstName}
+                                </span>
                             </button>
                         </li>
                     ))}
                 </ol>
-            </div>
+            </ScrollArea>
             {selectedUser && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={() => setSelectedUser(null)}>
                     <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>

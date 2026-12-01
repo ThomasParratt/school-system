@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Course, MyLessonsProps, Session } from "../../types";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import LessonList from "../LessonList";
+import ScrollArea from "../ScrollArea";
 
 export default function MyLessons({ courses, sessions }: MyLessonsProps) {
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
@@ -15,7 +16,7 @@ export default function MyLessons({ courses, sessions }: MyLessonsProps) {
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-xl font-bold">My Lessons</h1>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <ScrollArea>
                 <LessonList
                     sessions={sessions}
                     getCourseTitle={getCourseTitle}
@@ -29,7 +30,7 @@ export default function MyLessons({ courses, sessions }: MyLessonsProps) {
                         </button>
                     )}
                 />
-            </div>
+            </ScrollArea>
             {selectedSession && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={() => setSelectedSession(null)}>
                     <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>

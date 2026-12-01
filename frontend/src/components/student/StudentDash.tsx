@@ -35,8 +35,8 @@ export default function StudentDash() {
     <div className="flex flex-1 min-h-0 gap-4 pt-4">
 
       {/* Side column */}
-      <div className="flex flex-col flex-1 gap-4">
-        <div className="flex-1 min-h-0 bg-gray-100 rounded-xl p-4 flex flex-col text-left">
+      <div className="flex flex-col flex-1 min-w-0 min-h-0 gap-4">
+        <div className="flex-none max-h-[40%] min-h-0 bg-gray-100 rounded-xl p-4 flex flex-col text-left">
           <MyCourses token={token} courses={courses} />
         </div>
 

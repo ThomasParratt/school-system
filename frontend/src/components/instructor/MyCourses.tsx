@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Course, MyCoursesProps } from "../../types";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
+import ScrollArea from "../ScrollArea";
 
 export default function MyCourses({ courses }: MyCoursesProps) {
     const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
@@ -11,7 +12,7 @@ export default function MyCourses({ courses }: MyCoursesProps) {
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-xl font-bold">My Courses</h1>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <ScrollArea>
                 <ol>
                     {courses.map(course => (
                         <li key={course.id} className="mb-1">
@@ -20,12 +21,14 @@ export default function MyCourses({ courses }: MyCoursesProps) {
                                 onClick={() => setSelectedCourse(course)}
                                 className="w-full text-left px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
                             >
-                                {course.title} {course.level}
+                                <span className="block truncate" title={`${course.title} ${course.level}`}>
+                                    {course.title} {course.level}
+                                </span>
                             </button>
                         </li>
                     ))}
                 </ol>
-            </div>
+            </ScrollArea>
             {selectedCourse && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={() => setSelectedCourse(null)}>
                     <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>
