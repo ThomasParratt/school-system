@@ -118,6 +118,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
           selectMirror={true}
           events={events}
           eventClick={handleEventClick}
+          eventInteractive={true}
           eventContent={eventContent}
         />
         <CrudModal

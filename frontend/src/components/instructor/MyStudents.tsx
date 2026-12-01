@@ -1,9 +1,10 @@
 import { useState } from "react";
-import edit from "../../../assets/edit.png";
 import type { MyStudentsProps, User } from "../../types";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 export default function MyStudents({ users }: MyStudentsProps) {
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
+    useEscapeKey(selectedUser !== null, () => setSelectedUser(null));
 
     return (
         <div className="flex flex-col flex-1 min-h-0">
@@ -13,19 +14,14 @@ export default function MyStudents({ users }: MyStudentsProps) {
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <ol>
                     {users.map(user => (
-                        <li
-                            key={user.id}
-                            className="flex justify-between items-center mb-2"
-                        >
-                            <span>{user.secondName}, {user.firstName}</span>
-
-                            <div className="flex items-center gap-3">
-                                <img 
-                                    onClick={() => setSelectedUser(user)}
-                                    src={edit} alt="Edit" 
-                                    className="w-5 h-5 cursor-pointer hover:opacity-70" 
-                                />
-                            </div>
+                        <li key={user.id} className="mb-1">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedUser(user)}
+                                className="w-full text-left px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                            >
+                                {user.secondName}, {user.firstName}
+                            </button>
                         </li>
                     ))}
                 </ol>
@@ -35,6 +31,8 @@ export default function MyStudents({ users }: MyStudentsProps) {
                     <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>
                     
                         <button
+                            type="button"
+                            aria-label="Close"
                             onClick={() => setSelectedUser(null)}
                             className="absolute top-2 right-3 text-gray-500 hover:text-black"
                         >

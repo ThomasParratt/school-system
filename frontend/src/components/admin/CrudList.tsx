@@ -23,19 +23,17 @@ type CrudListProps<T> = {
     columns?: CrudColumn<T>[];
 };
 
+const iconButton = "rounded cursor-pointer hover:opacity-70 focus-visible:outline-2 focus-visible:outline-indigo-600";
+
 function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
     return (
         <div className="flex shrink-0 items-center justify-end gap-3">
-            <img
-                onClick={onEdit}
-                src={edit} alt="Edit"
-                className="w-5 h-5 cursor-pointer hover:opacity-70"
-            />
-            <img
-                onClick={onDelete}
-                src={bin} alt="Delete"
-                className="w-5 h-5 cursor-pointer hover:opacity-70"
-            />
+            <button type="button" aria-label="Edit" onClick={onEdit} className={iconButton}>
+                <img src={edit} alt="" className="w-5 h-5" />
+            </button>
+            <button type="button" aria-label="Delete" onClick={onDelete} className={iconButton}>
+                <img src={bin} alt="" className="w-5 h-5" />
+            </button>
         </div>
     );
 }

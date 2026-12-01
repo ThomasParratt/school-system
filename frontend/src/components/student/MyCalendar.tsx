@@ -6,11 +6,13 @@ import interactionPlugin from "@fullcalendar/interaction";
 import type { EventContentArg, EventInput, EventClickArg } from "@fullcalendar/core";
 import type { Course, Session, MyLessonsProps } from "../../types";
 import { getMySession } from "../../services/sessionService";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "startsAt" | "endsAt"> & { title?: string };
 
 export default function MyStudentCalendar({ token, courses, sessions }: MyLessonsProps) {
   const [clickedSession, setClickedSession] = useState<Session | null>(null)
+  useEscapeKey(clickedSession !== null, () => setClickedSession(null));
 
   const events = useMemo<EventInput[]>(
       () =>
@@ -87,6 +89,7 @@ export default function MyStudentCalendar({ token, courses, sessions }: MyLesson
           selectMirror={true}
           events={events}
           eventClick={handleEventClick}
+          eventInteractive={true}
           eventContent={eventContent}
         />
         {clickedSession && (
@@ -94,6 +97,8 @@ export default function MyStudentCalendar({ token, courses, sessions }: MyLesson
               <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>
               
                   <button
+                      type="button"
+                      aria-label="Close"
                       onClick={() => setClickedSession(null)}
                       className="absolute top-2 right-3 text-gray-500 hover:text-black"
                   >
