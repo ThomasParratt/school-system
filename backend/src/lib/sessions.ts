@@ -18,6 +18,7 @@ export const SESSION_SELECT = {
   location: { select: { name: true } },
   roomId: true,
   room: { select: { name: true } },
+  online: true,
   startsAt: true,
   endsAt: true,
   content: true,
@@ -65,16 +66,11 @@ export type PlannedSession =
 
 /**
  * Whether sessions at a location are booked into one of the school's rooms: those at
- * the school, and online ones taught from it (an online location without teachFrom is
- * taught from the school).
+ * the school, online or not. Null when the location doesn't exist.
  */
 async function usesRooms(locationId: number): Promise<boolean | null> {
-  const location = await prisma.location.findUnique({
-    where: { id: locationId },
-    select: { isSchool: true, online: true, teachFrom: { select: { isSchool: true } } },
-  });
-  if (!location) return null;
-  return location.isSchool || (location.online && (location.teachFrom === null || location.teachFrom.isSchool));
+  const location = await prisma.location.findUnique({ where: { id: locationId }, select: { isSchool: true } });
+  return location ? location.isSchool : null;
 }
 
 /**
@@ -110,7 +106,7 @@ export async function planSession(
   // A room given for a place without rooms is a mistake; one kept from before the
   // session moved away from the school is dropped.
   if (!atSchool && input.roomId !== undefined && input.roomId !== null) {
-    return planError(400, "Only sessions at the school, and online sessions taught from it, have a room", "ROOM_NOT_ALLOWED");
+    return planError(400, "Only sessions at the school have a room", "ROOM_NOT_ALLOWED");
   }
   const roomId = atSchool ? (input.roomId !== undefined ? input.roomId : existing?.roomId ?? null) : null;
 
@@ -134,7 +130,7 @@ export async function planSession(
 
   // Sessions saved before rooms existed keep working for edits that don't move them.
   if (atSchool && roomId === null && moved) {
-    return planError(400, "Choose a room: sessions at the school, and online sessions taught from it, need one", "ROOM_REQUIRED");
+    return planError(400, "Choose a room: sessions at the school, online or not, need one", "ROOM_REQUIRED");
   }
 
   if (roomId !== null && moved) {
@@ -168,6 +164,7 @@ export async function planSession(
 }
 
 export type SessionUpdateInput = SessionPlacementInput & {
+  online?: boolean | undefined;
   content?: string | null | undefined;
   homework?: string | null | undefined;
 };
@@ -190,8 +187,8 @@ export async function updateSession(
   input: SessionUpdateInput,
   ignoreConflicts: boolean,
 ): Promise<RouteAnswer> {
-  const { locationId, roomId, startsAt, endsAt, content, homework } = input;
-  if ([locationId, roomId, startsAt, endsAt, content, homework].every(value => value === undefined)) {
+  const { locationId, roomId, online, startsAt, endsAt, content, homework } = input;
+  if ([locationId, roomId, online, startsAt, endsAt, content, homework].every(value => value === undefined)) {
     return failure(400, "No valid fields provided", "EMPTY_UPDATE");
   }
 
@@ -219,6 +216,7 @@ export async function updateSession(
       roomId: planned.roomId,
       startsAt: placement.startsAt,
       endsAt: placement.endsAt,
+      ...(online !== undefined && { online }),
       ...(content !== undefined && { content }),
       ...(homework !== undefined && { homework }),
     },

@@ -51,6 +51,12 @@ export default function MyLessons({ courses, sessions }: MyLessonsProps) {
                             <strong>Location</strong>
                             <div>{selectedSession.location}</div>
                         </div>
+                        {selectedSession.online && (
+                            <div className="flex justify-between items-center mb-2">
+                                <strong>Online</strong>
+                                <div>Yes, join online</div>
+                            </div>
+                        )}
                         {selectedSession.room && (
                             <div className="flex justify-between items-center mb-2">
                                 <strong>Room</strong>

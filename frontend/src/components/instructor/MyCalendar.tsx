@@ -12,7 +12,7 @@ import { useLocations } from "../../hooks/useLocations";
 import SessionPlaceFields from "../SessionPlaceFields";
 import { useRooms } from "../../hooks/useRooms";
 
-type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "startsAt" | "endsAt"> & { title?: string };
+type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
 export default function MyCalendar({ token, courses, sessions, refreshSessions }: CalendarProps) {
   const events = useMemo<EventInput[]>(
@@ -65,6 +65,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
       setEditForm({
           locationId: session.data.locationId,
           roomId: session.data.roomId,
+          online: session.data.online,
           content: session.data.content ?? "",
           homework: session.data.homework ?? ""
       });
@@ -97,6 +98,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
                 rooms={rooms}
                 locationId={editForm.locationId}
                 roomId={editForm.roomId}
+                online={editForm.online}
                 onChange={(place) => setEditForm(prev => ({ ...prev, ...place }))}
             />
             <p className="flex justify-between items-center mb-2">

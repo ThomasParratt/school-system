@@ -20,7 +20,7 @@ import { useLocations } from "../../hooks/useLocations";
 import SessionPlaceFields from "../SessionPlaceFields";
 import { useRooms } from "../../hooks/useRooms";
 
-type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "startsAt" | "endsAt"> & { title?: string };
+type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
 type CalendarProps = {
   token: string | null;
@@ -37,6 +37,7 @@ const LENGTHS = [
 type AddForm = {
   locationId?: number;
   roomId?: number | null;
+  online?: boolean;
   /** A datetime-local value, in the browser's time zone. */
   startsAt: string;
   minutes: number;
@@ -111,6 +112,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
           ignore => addCourseSession(token, Number(selectedCourseId), {
             locationId: addForm.locationId!,
             roomId: addForm.roomId ?? null,
+            online: addForm.online ?? false,
             startsAt: startsAt.toISOString(),
             endsAt: endsAt.toISOString(),
             ...override(ignore),
@@ -222,6 +224,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       setEditForm({
           locationId: session.data.locationId,
           roomId: session.data.roomId,
+          online: session.data.online,
           content: session.data.content ?? "",
           homework: session.data.homework ?? ""
       });
@@ -356,6 +359,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
                 rooms={rooms}
                 locationId={addForm.locationId}
                 roomId={addForm.roomId}
+                online={addForm.online}
                 onChange={(place) => setAddForm(prev => ({ ...prev, ...place }))}
             />
             <p className="flex justify-between items-center mb-2">
@@ -401,6 +405,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
                 rooms={rooms}
                 locationId={editForm.locationId}
                 roomId={editForm.roomId}
+                online={editForm.online}
                 onChange={(place) => setEditForm(prev => ({ ...prev, ...place }))}
             />
             <p className="flex justify-between items-center mb-2">

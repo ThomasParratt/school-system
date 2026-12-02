@@ -71,8 +71,10 @@ model ClassSession {
 	id         Int      @id @default(autoincrement())
 	courseId   Int      @map("course_id")
 	locationId Int      @map("location_id")
-	// Set for sessions at the school, and online sessions taught from it.
+	// Set for sessions at the school (online or not).
 	roomId     Int?     @map("room_id")
+	// Taught online, from the session's location.
+	online     Boolean  @default(false)
 	startsAt   DateTime @map("starts_at")
 	// Defaults to 45 minutes after startsAt (one lesson) when a request leaves it out.
 	endsAt     DateTime @map("ends_at")
@@ -90,25 +92,22 @@ model ClassSession {
 	@@map("class_sessions")
 }
 
-// Where sessions take place. Travel times between locations come from Digitransit,
-// using the coordinates looked up from the address.
+// Where sessions take place: where the instructor is, also for an online session.
+// Travel times between locations come from Digitransit, using the coordinates looked
+// up from the address.
 model Location {
 	id          Int       @id @default(autoincrement())
 	name        String    @unique
 	address     String?
 	latitude    Float?
 	longitude   Float?
-	// Online sessions are taught from teachFrom, or from the school when that is empty.
-	online      Boolean   @default(false)
-	// At most one location is the school (a partial unique index in the migration).
+	// The school: exactly one location, made by a migration. Sessions there are booked
+	// into its rooms. A partial unique index in the migration keeps it to one.
 	isSchool    Boolean   @default(false) @map("is_school")
-	teachFromId Int?      @map("teach_from_id")
 	createdAt   DateTime  @default(now()) @map("created_at")
 	updatedAt   DateTime  @updatedAt @map("updated_at")
 
-	teachFrom       Location?      @relation("TeachFrom", fields: [teachFromId], references: [id], onDelete: SetNull)
-	taughtFromHere  Location[]     @relation("TeachFrom")
-	sessions        ClassSession[]
+	sessions    ClassSession[]
 
 	@@map("locations")
 }

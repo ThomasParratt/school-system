@@ -95,10 +95,11 @@ export function locationFormError(form: LocationForm): string | null {
  * The PATCH body for a session's edit form. Blank content or homework is sent as null,
  * which the API takes as "none": it rejects an empty string.
  */
-export function toSessionUpdate(form: Pick<Partial<Session>, "locationId" | "roomId" | "content" | "homework">): UpdateMySessionBody {
+export function toSessionUpdate(form: Pick<Partial<Session>, "locationId" | "roomId" | "online" | "content" | "homework">): UpdateMySessionBody {
     return {
         locationId: form.locationId,
         roomId: form.roomId ?? null,
+        online: form.online ?? false,
         content: isBlank(form.content) ? null : form.content,
         homework: isBlank(form.homework) ? null : form.homework,
     };

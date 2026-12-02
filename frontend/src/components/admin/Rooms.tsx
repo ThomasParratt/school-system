@@ -80,7 +80,7 @@ export default function Rooms({ token }: { token: string | null }) {
                 </button>
             </div>
             <p className="text-sm text-gray-600 mb-4">
-                Sessions at the school, and online sessions taught from it, are booked into a room. The room
+                Sessions at the school, online or not, are booked into a room. The room
                 schedule shows them in this order.
             </p>
             <div className="min-h-0 overflow-y-auto">

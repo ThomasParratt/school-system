@@ -14,13 +14,11 @@ type Listed = { id: number };
 
 describe("GET /rooms/schedule", () => {
   let school: number;
-  let online: number;
   let learn: number;
   let speak: number;
 
   beforeEach(async () => {
     school = (await createLocation({ name: "School", isSchool: true })).id;
-    online = (await createLocation({ name: "Online", online: true })).id;
     speak = (await createRoom({ name: "SPEAK 5", sortOrder: 2 })).id;
     learn = (await createRoom({ name: "LEARN 2", sortOrder: 1 })).id;
   });
@@ -57,7 +55,7 @@ describe("GET /rooms/schedule", () => {
     await createEnrollment({ courseId: group.id, userId: student.id });
     await createEnrollment({ courseId: group.id, userId: (await createUser()).id });
 
-    await createSession({ courseId: oneToOne.id, locationId: online, roomId: learn, startsAt: new Date("2026-12-07T08:00:00Z") });
+    await createSession({ courseId: oneToOne.id, locationId: school, online: true, roomId: learn, startsAt: new Date("2026-12-07T08:00:00Z") });
     await createSession({ courseId: group.id, locationId: school, roomId: speak, startsAt: new Date("2026-12-07T08:00:00Z") });
 
     const response = await schedule("2026-12-07");
@@ -72,7 +70,7 @@ describe("GET /rooms/schedule", () => {
     const course = await createCourse();
     const elsewhere = await createLocation({ name: "Client office" });
     const legacy = await createSession({ courseId: course.id, locationId: school, startsAt: new Date("2026-12-07T08:00:00Z") });
-    const legacyOnline = await createSession({ courseId: course.id, locationId: online, startsAt: new Date("2026-12-07T09:00:00Z") });
+    const legacyOnline = await createSession({ courseId: course.id, locationId: school, online: true, startsAt: new Date("2026-12-07T09:00:00Z") });
     await createSession({ courseId: course.id, locationId: elsewhere.id, startsAt: new Date("2026-12-07T10:00:00Z") });
 
     const response = await schedule("2026-12-07");

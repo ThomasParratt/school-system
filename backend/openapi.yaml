@@ -92,14 +92,16 @@ components:
           $ref: "#/components/schemas/Id"
         roomId:
           description: >
-            The school room. Required (ROOM_REQUIRED) for a session at the school, or an
-            online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere;
-            a session that moves away from the school loses its room. The room must be
-            free (ROOM_BOOKED).
+            The school room. Required (ROOM_REQUIRED) for a session at the school, online
+            or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away
+            from the school loses its room. The room must be free (ROOM_BOOKED).
           type: integer
           nullable: true
           minimum: 1
           maximum: 2147483647
+        online:
+          description: Taught online, from the session's location (where the instructor is).
+          type: boolean
         startsAt:
           $ref: "#/components/schemas/DateTime"
         endsAt:
@@ -219,7 +221,7 @@ components:
 
     ClassSession:
       type: object
-      required: [id, courseId, locationId, location, roomId, room, startsAt, endsAt, createdAt]
+      required: [id, courseId, locationId, location, roomId, room, online, startsAt, endsAt, createdAt]
       properties:
         id:
           type: integer
@@ -234,13 +236,16 @@ components:
           description: The location's name, for display.
           type: string
         roomId:
-          description: The school room, for sessions at the school and online ones taught from it.
+          description: The school room, for sessions at the school (online or not).
           type: integer
           nullable: true
         room:
           description: The room's name, for display.
           type: string
           nullable: true
+        online:
+          description: Taught online, from the location (where the instructor is).
+          type: boolean
         startsAt:
           type: string
           format: date-time
@@ -278,7 +283,7 @@ components:
 
     Location:
       type: object
-      required: [id, name, address, latitude, longitude, online, isSchool, teachFromId]
+      required: [id, name, address, latitude, longitude, isSchool]
       properties:
         id:
           type: integer
@@ -286,7 +291,7 @@ components:
         name:
           type: string
         address:
-          description: A street address in Finland. Null for online locations, or when not known yet.
+          description: A street address in Finland. Null when not known.
           type: string
           nullable: true
         latitude:
@@ -296,25 +301,17 @@ components:
         longitude:
           type: number
           nullable: true
-        online:
-          type: boolean
         isSchool:
           description: >
-            The school, of which there is always exactly one. Sessions there are booked into
-            its rooms, and online sessions are taught from it unless teachFromId says
-            otherwise. Read-only: the school can't be changed or deleted, only edited.
+            The school, of which there is always exactly one. Sessions there, online or not,
+            are booked into its rooms. Read-only: the school can't be changed or deleted,
+            only renamed and given an address.
           type: boolean
-        teachFromId:
-          description: For an online location, where its sessions are taught from. Null means the school.
-          type: integer
-          nullable: true
 
     LocationFields:
       description: >
-        An online location has no address, and the school can't be made online; only an
-        online location has a teachFromId, which must be a location that isn't online. A
-        new address is looked up
-        with Digitransit, nearest the school first. It must be a street address with a
+        A location is where the instructor is, also for an online session. A new
+        address is looked up with Digitransit, nearest the school first. It must be a street address with a
         house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full
         form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit
         can't be reached, it is saved as typed, without coordinates, with a warning.
@@ -326,13 +323,6 @@ components:
           type: string
           nullable: true
           pattern: "\\S"
-        online:
-          type: boolean
-        teachFromId:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 2147483647
 
     Room:
       description: A room at the school.
@@ -1771,14 +1761,16 @@ paths:
                   $ref: "#/components/schemas/Id"
                 roomId:
                   description: >
-                    The school room. Required (ROOM_REQUIRED) for a session at the school, or an
-                    online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere;
-                    a session that moves away from the school loses its room. The room must be
-                    free (ROOM_BOOKED).
+                    The school room. Required (ROOM_REQUIRED) for a session at the school, online
+                    or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere. The room must be free
+                    (ROOM_BOOKED).
                   type: integer
                   nullable: true
                   minimum: 1
                   maximum: 2147483647
+                online:
+                  description: Taught online, from the session's location (where the instructor is). Defaults to false.
+                  type: boolean
                 startsAt:
                   $ref: "#/components/schemas/DateTime"
                 endsAt:
@@ -2436,8 +2428,7 @@ paths:
       summary: Delete a location
       description: >
         Only a location no session uses (LOCATION_IN_USE otherwise), and never the school
-        (SCHOOL_LOCATION). Online locations taught from it go back to being taught from
-        the school.
+        (SCHOOL_LOCATION).
       security:
         - bearerAuth: [admin]
       parameters:
@@ -2614,8 +2605,7 @@ paths:
       description: >
         The rooms, in order, and the sessions booked into them that start on the date
         (a day in the school's time zone). unassigned lists the day's sessions at the
-        school, or online and taught from it, that have no room yet (saved before rooms
-        existed).
+        school, online or not, that have no room yet (saved before rooms existed).
       security:
         - bearerAuth: [admin, instructor]
       parameters:

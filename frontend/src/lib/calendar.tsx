@@ -26,7 +26,7 @@ export function languageColour(language: Course["language"] | undefined): string
     return language ? LANGUAGE_COLOURS[language] : UNKNOWN_COLOUR;
 }
 
-type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "startsAt" | "endsAt">;
+type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt">;
 
 /** A session as a calendar event, titled by its course and coloured by its language. */
 export function sessionToEvent(
@@ -41,8 +41,8 @@ export function sessionToEvent(
         end: session.endsAt ?? undefined,
         color: languageColour(course?.language),
         extendedProps: {
-            // e.g. "School · LEARN 2".
-            location: session.room ? `${session.location} · ${session.room}` : session.location,
+            // e.g. "School · LEARN 2 · Online".
+            location: [session.location, session.room, session.online && "Online"].filter(Boolean).join(" · "),
             courseId: session.courseId,
         },
     };

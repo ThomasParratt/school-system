@@ -317,7 +317,7 @@ router.post(
       const courseId = Number(req.params.id);
 
       // Shape and field types are checked against openapi.yaml before this runs.
-      const { locationId, roomId, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
+      const { locationId, roomId, online, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
 
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -343,6 +343,7 @@ router.post(
           courseId,
           locationId: planned.placement.locationId,
           roomId: planned.roomId,
+          online: online ?? false,
           startsAt: planned.placement.startsAt,
           endsAt: planned.placement.endsAt,
           content: content ?? null,

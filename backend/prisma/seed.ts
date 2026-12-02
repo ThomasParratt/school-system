@@ -236,12 +236,6 @@ async function main() {
     data: { address: "Kaivokatu 1, 00100 Helsinki", latitude: 60.171, longitude: 24.9414 },
   });
 
-  // An online location, taught from the school.
-  await prisma.location.upsert({
-    where: { name: "Online" },
-    update: {},
-    create: { name: "Online", online: true },
-  });
 
   // The school's rooms, in the order the room schedule shows them.
   const rooms = ["LEARN 2", "SPEAK 5", "THINK 6", "TRAIN 2", "WRITE 2"];

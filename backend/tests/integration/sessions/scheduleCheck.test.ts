@@ -147,24 +147,23 @@ describe("schedule check on session create and update", () => {
   });
 
   describe("online sessions", () => {
-    it("are taught from the school", async () => {
-      const online = await createLocation({ name: "Online", online: true });
-      // The session before is at North Site, so the trip is North Site → the school.
+    beforeEach(async () => {
+      // The session before is at North Site, 09:00–09:45.
       await createSession({ courseId: courseA, locationId: north, startsAt: new Date(iso("07:00")), endsAt: new Date(iso("07:45")) });
+    });
 
-      const response = await create(courseB, { locationId: online.id, roomId: room, startsAt: iso("08:00") });
+    it("are checked from where they are taught: online from the school", async () => {
+      const response = await create(courseB, { locationId: campus, roomId: room, online: true, startsAt: iso("08:00") });
 
       expect(response.status).toBe(409);
       expect(response.body.error.message).toContain("from North Site to Main Campus");
     });
 
-    it("are taught from their own location when one is set", async () => {
-      const online = await createLocation({ name: "Online from North", online: true, teachFromId: north });
-      await createSession({ courseId: courseA, locationId: north, startsAt: new Date(iso("07:00")), endsAt: new Date(iso("07:45")) });
-
-      const response = await create(courseB, { locationId: online.id, startsAt: iso("08:00") });
+    it("need no travel when taught online from the same place", async () => {
+      const response = await create(courseB, { locationId: north, online: true, startsAt: iso("08:00") });
 
       expect(response.status).toBe(201);
+      expect(response.body.data.online).toBe(true);
     });
   });
 

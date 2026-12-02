@@ -26,7 +26,7 @@ const SCHEDULE_SESSION_SELECT = {
   roomId: true,
   startsAt: true,
   endsAt: true,
-  location: { select: { online: true } },
+  online: true,
   course: {
     select: {
       title: true,
@@ -52,17 +52,12 @@ function toScheduleSession(row: ScheduleRow) {
     language: course.language,
     instructor: `${course.instructor.firstName} ${course.instructor.secondName}`,
     student: only ? `${only.firstName} ${only.secondName}` : null,
-    online: row.location.online,
+    online: row.online,
   };
 }
 
-// Sessions that belong in a room: at the school, or online and taught from it.
-const AT_SCHOOL: Prisma.ClassSessionWhereInput = {
-  OR: [
-    { location: { isSchool: true } },
-    { location: { online: true, OR: [{ teachFromId: null }, { teachFrom: { isSchool: true } }] } },
-  ],
-};
+// Sessions that belong in a room: those at the school, online or not.
+const AT_SCHOOL: Prisma.ClassSessionWhereInput = { location: { isSchool: true } };
 
 // GET /rooms/schedule?date=YYYY-MM-DD
 router.get("/schedule", requireAuth, requireRole("admin", "instructor"), async (req, res) => {

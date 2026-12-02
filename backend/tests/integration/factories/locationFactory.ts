@@ -6,9 +6,7 @@ type LocationOverrides = {
 	address?: string | null;
 	latitude?: number | null;
 	longitude?: number | null;
-	online?: boolean;
 	isSchool?: boolean;
-	teachFromId?: number | null;
 };
 
 export async function createLocation(overrides: LocationOverrides = {}) {
@@ -18,9 +16,7 @@ export async function createLocation(overrides: LocationOverrides = {}) {
 			address: overrides.address ?? null,
 			latitude: overrides.latitude ?? null,
 			longitude: overrides.longitude ?? null,
-			online: overrides.online ?? false,
 			isSchool: overrides.isSchool ?? false,
-			teachFromId: overrides.teachFromId ?? null,
 		},
 	});
 }

@@ -60,6 +60,7 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                                     setEditForm({
                                         locationId: session.locationId,
                                             roomId: session.roomId,
+                                            online: session.online,
                                         content: session.content ?? "",
                                         homework: session.homework ?? ""
                                     });
@@ -87,6 +88,7 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                     rooms={rooms}
                     locationId={editForm.locationId}
                     roomId={editForm.roomId}
+                    online={editForm.online}
                     onChange={(place) => setEditForm(prev => ({ ...prev, ...place }))}
                 />
                 <p className="flex justify-between items-center mb-2">

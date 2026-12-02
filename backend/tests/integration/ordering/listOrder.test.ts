@@ -129,7 +129,6 @@ describe("list order", () => {
     const token = await loginAsAdmin();
     const north = await createLocation({ name: "North Site" });
     const campus = await createLocation({ name: "Main Campus" });
-    const online = await createLocation({ name: "Online", online: true });
 
     const edited = await request(app)
       .patch(`/locations/${campus.id}`)
@@ -138,7 +137,7 @@ describe("list order", () => {
     expect(edited.status).toBe(200);
 
     const response = await request(app).get("/locations").set("Authorization", `Bearer ${token}`);
-    expect(response.body.data.map((l: { id: number }) => l.id)).toEqual([campus.id, north.id, online.id]);
+    expect(response.body.data.map((l: { id: number }) => l.id)).toEqual([campus.id, north.id]);
   });
 
   it("lists rooms by sort order then name, also after one is edited", async () => {

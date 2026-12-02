@@ -9,6 +9,7 @@ type SessionOverrides = {
 	/** A location by name, created if needed. Ignored when locationId is given. */
 	location?: string;
 	roomId?: number | null;
+	online?: boolean;
 	startsAt?: Date;
 	/** Leave out or pass null for one lesson (45 minutes) after startsAt. */
 	endsAt?: Date | null;
@@ -26,6 +27,7 @@ export async function createSession(overrides: SessionOverrides = {}) {
 			courseId,
 			locationId,
 			roomId: overrides.roomId ?? null,
+			online: overrides.online ?? false,
 			startsAt,
 			endsAt: overrides.endsAt ?? defaultEndsAt(startsAt),
 			content: overrides.content ?? "Lesson content",

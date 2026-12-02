@@ -17,7 +17,6 @@ describe("room booking", () => {
   let token: string;
   let course: number;
   let school: number;
-  let online: number;
   let elsewhere: number;
   let learn: number;
   let speak: number;
@@ -27,7 +26,6 @@ describe("room booking", () => {
     course = (await createCourse({ title: "Finnish Foundations" })).id;
     // No coordinates, so no travel checks get in the way.
     school = (await createLocation({ name: "School", isSchool: true })).id;
-    online = (await createLocation({ name: "Online", online: true })).id;
     elsewhere = (await createLocation({ name: "Client office" })).id;
     learn = (await createRoom({ name: "LEARN 2" })).id;
     speak = (await createRoom({ name: "SPEAK 5" })).id;
@@ -56,23 +54,25 @@ describe("room booking", () => {
     expect(response.body.error.code).toBe("ROOM_REQUIRED");
   });
 
-  it("needs a room for an online session, taught from the school by default", async () => {
-    const without = await create({ locationId: online, startsAt: iso("10:00") });
+  it("needs a room for an online session taught from the school", async () => {
+    const without = await create({ locationId: school, online: true, startsAt: iso("10:00") });
     expect(without.status).toBe(400);
     expect(without.body.error.code).toBe("ROOM_REQUIRED");
 
-    const withRoom = await create({ locationId: online, roomId: learn, startsAt: iso("10:00") });
+    const withRoom = await create({ locationId: school, online: true, roomId: learn, startsAt: iso("10:00") });
     expect(withRoom.status).toBe(201);
-    expect(withRoom.body.data).toMatchObject({ room: "LEARN 2", location: "Online" });
+    expect(withRoom).toSatisfyApiSpec();
+    expect(withRoom.body.data).toMatchObject({ room: "LEARN 2", location: "School", online: true });
   });
 
   it("doesn't book a room for an online session taught from somewhere else", async () => {
-    const fromOffice = await createLocation({ name: "Online from the office", online: true, teachFromId: elsewhere });
+    const withRoom = await create({ locationId: elsewhere, online: true, roomId: learn, startsAt: iso("10:00") });
+    expect(withRoom.status).toBe(400);
+    expect(withRoom.body.error.code).toBe("ROOM_NOT_ALLOWED");
 
-    const response = await create({ locationId: fromOffice.id, roomId: learn, startsAt: iso("10:00") });
-
-    expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("ROOM_NOT_ALLOWED");
+    const without = await create({ locationId: elsewhere, online: true, startsAt: iso("10:00") });
+    expect(without.status).toBe(201);
+    expect(without.body.data).toMatchObject({ roomId: null, online: true });
   });
 
   it("rejects a room for a session away from the school", async () => {
@@ -107,7 +107,7 @@ describe("room booking", () => {
     });
 
     it("rejects an online session in a booked room", async () => {
-      const response = await create({ locationId: online, roomId: learn, startsAt: iso("10:15") });
+      const response = await create({ locationId: school, online: true, roomId: learn, startsAt: iso("10:15") });
 
       expect(response.status).toBe(409);
       expect(response.body.error.code).toBe("ROOM_BOOKED");

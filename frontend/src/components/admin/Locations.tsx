@@ -8,7 +8,7 @@ import { showWarnings } from "../../lib/scheduleSave";
 import CrudList from "./CrudList";
 import CrudModal from "./CrudModal";
 
-const EMPTY_FORM: LocationForm = { name: "", address: "", online: false, teachFromId: null };
+const EMPTY_FORM: LocationForm = { name: "", address: "" };
 
 const FIELD = "border border-gray-200 rounded p-1 w-64";
 
@@ -16,28 +16,15 @@ const FIELD = "border border-gray-200 rounded p-1 w-64";
 const getAll = (token: string) => getLocations(token);
 
 function toForm(location: Location): LocationForm {
-    return {
-        name: location.name,
-        address: location.address ?? "",
-        online: location.online,
-        teachFromId: location.teachFromId,
-    };
+    return { name: location.name, address: location.address ?? "" };
 }
 
-/** The request body for a form. Fields that don't apply to the kind of location are cleared. */
 function toBody(form: LocationForm): CreateLocationBody & UpdateLocationBody {
-    const address = form.address.trim();
-    return form.online
-        ? { name: form.name.trim(), online: true, address: null, teachFromId: form.teachFromId }
-        : { name: form.name.trim(), online: false, address: address || null, teachFromId: null };
+    return { name: form.name.trim(), address: form.address.trim() || null };
 }
 
 /** What a row says about travel-time checks for the location. */
-function travelStatus(location: Location, locations: Location[]): string {
-    if (location.online) {
-        const from = locations.find(l => l.id === location.teachFromId);
-        return `Taught from ${from ? from.name : "the school"}`;
-    }
+function travelStatus(location: Location): string {
     if (location.latitude !== null) return "Checked";
     return location.address ? "Address not looked up yet" : "Not checked: no address";
 }
@@ -55,10 +42,6 @@ export default function Locations({ token }: { token: string | null }) {
         remove: deleteLocation,
     });
 
-    const school = locations.find(location => location.isSchool);
-    // The school is fixed: it can be renamed and given an address, but not made online.
-    const editingSchool = school !== undefined && school.id === editingId;
-    const places = locations.filter(location => !location.online && location.id !== editingId);
 
     async function handleSave() {
         if (!token || editingId === undefined) return;
@@ -106,9 +89,9 @@ export default function Locations({ token }: { token: string | null }) {
                 </button>
             </div>
             <p className="text-sm text-gray-600 mb-4">
-                Travel times between locations come from Digitransit: public transport or walking, whichever is
-                quicker, plus 10 minutes to spare. Online sessions count as taught from {school ? school.name : "the school (none is set yet)"},
-                unless a location says otherwise.
+                A location is where the instructor teaches from, also for an online session. Travel times
+                between locations come from Digitransit: public transport or walking, whichever is quicker,
+                plus 10 minutes to spare. The school can be renamed and given an address, but not deleted.
             </p>
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <CrudList<Location>
@@ -123,8 +106,8 @@ export default function Locations({ token }: { token: string | null }) {
                         </>
                     )}
                     columns={[
-                        { header: "Address", render: (location) => location.online ? "Online" : location.address ?? "—", width: "w-64" },
-                        { header: "Travel times", render: (location) => travelStatus(location, locations), width: "w-52" },
+                        { header: "Address", render: (location) => location.address ?? "—", width: "w-64" },
+                        { header: "Travel times", render: (location) => travelStatus(location), width: "w-52" },
                     ]}
                     onEdit={(location) => {
                         setForm(toForm(location));
@@ -143,57 +126,24 @@ export default function Locations({ token }: { token: string | null }) {
                         className={FIELD}
                     />
                 </p>
-                {!editingSchool && (
-                    <p className="flex justify-between items-center mb-2">
-                        <strong>Online</strong>
-                        <span className="w-64">
-                            <input
-                                type="checkbox"
-                                aria-label="Online"
-                                checked={form.online}
-                                onChange={(e) => setForm(prev => ({ ...prev, online: e.target.checked }))}
-                            />
-                        </span>
-                    </p>
-                )}
-                {form.online ? (
-                    <p className="flex justify-between items-center mb-2">
-                        <strong>Taught from</strong>
-                        <select
-                            value={form.teachFromId ?? ""}
-                            onChange={(e) =>
-                                setForm(prev => ({ ...prev, teachFromId: e.target.value ? Number(e.target.value) : null }))
-                            }
+                <div className="mb-2">
+                    <p className="flex justify-between items-center">
+                        <label htmlFor="location-address" className="font-bold">Address</label>
+                        <input
+                            id="location-address"
+                            value={form.address}
+                            onChange={(e) => setForm(prev => ({ ...prev, address: e.target.value }))}
+                            placeholder="Kansakoulukatu 3, Helsinki"
+                            aria-describedby="location-address-help"
                             className={FIELD}
-                        >
-                            <option value="">The school{school ? ` (${school.name})` : ""}</option>
-                            {places.filter(place => !place.isSchool).map(place => (
-                                <option key={place.id} value={place.id}>{place.name}</option>
-                            ))}
-                        </select>
+                        />
                     </p>
-                ) : (
-                    <>
-                        <div className="mb-2">
-                            <p className="flex justify-between items-center">
-                                <label htmlFor="location-address" className="font-bold">Address</label>
-                                <input
-                                    id="location-address"
-                                    value={form.address}
-                                    onChange={(e) => setForm(prev => ({ ...prev, address: e.target.value }))}
-                                    placeholder="Kansakoulukatu 3, Helsinki"
-                                    aria-describedby="location-address-help"
-                                    className={FIELD}
-                                />
-                            </p>
-                            {/* What the backend's lookup accepts: see matchesTypedAddress in backend/src/lib/travel.ts. */}
-                            <p id="location-address-help" className="ml-auto mt-1 w-64 text-xs text-gray-600">
-                                Street name in Finnish, then the house number. Add the city if it isn&apos;t the
-                                school&apos;s; the postcode isn&apos;t needed. Leave empty if there&apos;s no address.
-                            </p>
-                        </div>
-                    </>
-                )}
+                    {/* What the backend's lookup accepts: see matchesTypedAddress in backend/src/lib/travel.ts. */}
+                    <p id="location-address-help" className="ml-auto mt-1 w-64 text-xs text-gray-600">
+                        Street name in Finnish, then the house number. Add the city if it isn&apos;t the
+                        school&apos;s; the postcode isn&apos;t needed. Leave empty if there&apos;s no address.
+                    </p>
+                </div>
             </CrudModal>
         </div>
     );

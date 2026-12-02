@@ -1676,8 +1676,10 @@ export interface paths {
                         /** @description Ignored; the course comes from the path. */
                         courseId?: number;
                         locationId: components["schemas"]["Id"];
-                        /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, or an online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away from the school loses its room. The room must be free (ROOM_BOOKED). */
+                        /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, online or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere. The room must be free (ROOM_BOOKED). */
                         roomId?: number | null;
+                        /** @description Taught online, from the session's location (where the instructor is). Defaults to false. */
+                        online?: boolean;
                         startsAt: components["schemas"]["DateTime"];
                         /** Format: date-time */
                         endsAt?: string | null;
@@ -2426,7 +2428,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a location
-         * @description Only a location no session uses (LOCATION_IN_USE otherwise), and never the school (SCHOOL_LOCATION). Online locations taught from it go back to being taught from the school.
+         * @description Only a location no session uses (LOCATION_IN_USE otherwise), and never the school (SCHOOL_LOCATION).
          */
         delete: {
             parameters: {
@@ -2749,7 +2751,7 @@ export interface paths {
         };
         /**
          * One day's room schedule
-         * @description The rooms, in order, and the sessions booked into them that start on the date (a day in the school's time zone). unassigned lists the day's sessions at the school, or online and taught from it, that have no room yet (saved before rooms existed).
+         * @description The rooms, in order, and the sessions booked into them that start on the date (a day in the school's time zone). unassigned lists the day's sessions at the school, online or not, that have no room yet (saved before rooms existed).
          */
         get: {
             parameters: {
@@ -3032,8 +3034,10 @@ export interface components {
         /** @description Fields to change; at least one is needed (EMPTY_UPDATE otherwise). The session's end, new or kept, must be after its start. A new locationId must exist (LOCATION_NOT_FOUND otherwise). A change of location or time is checked against the instructor's other sessions; see ScheduleConflict. */
         SessionUpdate: {
             locationId?: components["schemas"]["Id"];
-            /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, or an online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away from the school loses its room. The room must be free (ROOM_BOOKED). */
+            /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, online or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away from the school loses its room. The room must be free (ROOM_BOOKED). */
             roomId?: number | null;
+            /** @description Taught online, from the session's location (where the instructor is). */
+            online?: boolean;
             startsAt?: components["schemas"]["DateTime"];
             /**
              * Format: date-time
@@ -3094,10 +3098,12 @@ export interface components {
             locationId: number;
             /** @description The location's name, for display. */
             location: string;
-            /** @description The school room, for sessions at the school and online ones taught from it. */
+            /** @description The school room, for sessions at the school (online or not). */
             roomId: number | null;
             /** @description The room's name, for display. */
             room: string | null;
+            /** @description Taught online, from the location (where the instructor is). */
+            online: boolean;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
@@ -3116,23 +3122,18 @@ export interface components {
         Location: {
             id: number;
             name: string;
-            /** @description A street address in Finland. Null for online locations, or when not known yet. */
+            /** @description A street address in Finland. Null when not known. */
             address: string | null;
             /** @description Looked up from the address. Null when there is no address or it couldn't be looked up yet. */
             latitude: number | null;
             longitude: number | null;
-            online: boolean;
-            /** @description The school, of which there is always exactly one. Sessions there are booked into its rooms, and online sessions are taught from it unless teachFromId says otherwise. Read-only: the school can't be changed or deleted, only edited. */
+            /** @description The school, of which there is always exactly one. Sessions there, online or not, are booked into its rooms. Read-only: the school can't be changed or deleted, only renamed and given an address. */
             isSchool: boolean;
-            /** @description For an online location, where its sessions are taught from. Null means the school. */
-            teachFromId: number | null;
         };
-        /** @description An online location has no address, and the school can't be made online; only an online location has a teachFromId, which must be a location that isn't online. A new address is looked up with Digitransit, nearest the school first. It must be a street address with a house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit can't be reached, it is saved as typed, without coordinates, with a warning. */
+        /** @description A location is where the instructor is, also for an online session. A new address is looked up with Digitransit, nearest the school first. It must be a street address with a house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit can't be reached, it is saved as typed, without coordinates, with a warning. */
         LocationFields: {
             name?: components["schemas"]["NonEmptyString"];
             address?: string | null;
-            online?: boolean;
-            teachFromId?: number | null;
         };
         /** @description A room at the school. */
         Room: {
