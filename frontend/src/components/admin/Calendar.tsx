@@ -17,9 +17,10 @@ import { locationError, sessionTimesError, toSessionUpdate } from "../../lib/val
 import { errorMessage, showError } from "../../lib/errors";
 import { saveWithScheduleCheck } from "../../lib/scheduleSave";
 import { useLocations } from "../../hooks/useLocations";
-import LocationSelect from "../LocationSelect";
+import SessionPlaceFields from "../SessionPlaceFields";
+import { useRooms } from "../../hooks/useRooms";
 
-type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "startsAt" | "endsAt"> & { title?: string };
+type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "startsAt" | "endsAt"> & { title?: string };
 
 type CalendarProps = {
   token: string | null;
@@ -35,6 +36,7 @@ const LENGTHS = [
 
 type AddForm = {
   locationId?: number;
+  roomId?: number | null;
   /** A datetime-local value, in the browser's time zone. */
   startsAt: string;
   minutes: number;
@@ -60,6 +62,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
   const [add, setAdd] = useState(false);
   const [addForm, setAddForm] = useState<AddForm>(EMPTY_ADD_FORM);
   const { locations } = useLocations(token);
+  const rooms = useRooms(token);
 
   const calendarRef = useRef<FullCalendar | null>(null);
 
@@ -107,6 +110,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       const saved = await saveWithScheduleCheck(
           ignore => addCourseSession(token, Number(selectedCourseId), {
             locationId: addForm.locationId!,
+            roomId: addForm.roomId ?? null,
             startsAt: startsAt.toISOString(),
             endsAt: endsAt.toISOString(),
             ...override(ignore),
@@ -217,6 +221,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       setClickedEventId(Number(event.id));
       setEditForm({
           locationId: session.data.locationId,
+          roomId: session.data.roomId,
           content: session.data.content ?? "",
           homework: session.data.homework ?? ""
       });
@@ -346,14 +351,13 @@ export default function Calendar({ token, courses }: CalendarProps) {
             <h2 className="text-lg font-bold mb-4">
                 {getCourseTitle(Number(selectedCourseId))}
             </h2>
-            <p className="flex justify-between items-center mb-2">
-                <strong>Location</strong>
-                <LocationSelect
-                    locations={locations}
-                    value={addForm.locationId}
-                    onChange={(locationId) => setAddForm(prev => ({ ...prev, locationId }))}
-                />
-            </p>
+            <SessionPlaceFields
+                locations={locations}
+                rooms={rooms}
+                locationId={addForm.locationId}
+                roomId={addForm.roomId}
+                onChange={(place) => setAddForm(prev => ({ ...prev, ...place }))}
+            />
             <p className="flex justify-between items-center mb-2">
                 <strong>Starts at</strong>
 
@@ -392,14 +396,13 @@ export default function Calendar({ token, courses }: CalendarProps) {
             <h2 className="text-lg font-bold mb-4">
                 {`${getCourseTitle(clickedSession?.courseId)}`}
             </h2>
-            <p className="flex justify-between items-center mb-2">
-                <strong>Location</strong>
-                <LocationSelect
-                    locations={locations}
-                    value={editForm.locationId}
-                    onChange={(locationId) => setEditForm(prev => ({ ...prev, locationId }))}
-                />
-            </p>
+            <SessionPlaceFields
+                locations={locations}
+                rooms={rooms}
+                locationId={editForm.locationId}
+                roomId={editForm.roomId}
+                onChange={(place) => setEditForm(prev => ({ ...prev, ...place }))}
+            />
             <p className="flex justify-between items-center mb-2">
                 <strong>Content</strong>
                 <textarea

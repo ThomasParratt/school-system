@@ -317,7 +317,7 @@ router.post(
       const courseId = Number(req.params.id);
 
       // Shape and field types are checked against openapi.yaml before this runs.
-      const { locationId, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
+      const { locationId, roomId, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
 
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -325,7 +325,7 @@ router.post(
       });
       if (!course) return errorResponse(res, 404, "Course not found", "COURSE_NOT_FOUND");
 
-      const planned = await planSession(courseId, { locationId, startsAt, endsAt }, null);
+      const planned = await planSession(courseId, { locationId, roomId, startsAt, endsAt }, null);
       if ("error" in planned) {
         return errorResponse(res, planned.error.status, planned.error.message, planned.error.code);
       }
@@ -342,6 +342,7 @@ router.post(
         data: {
           courseId,
           locationId: planned.placement.locationId,
+          roomId: planned.roomId,
           startsAt: planned.placement.startsAt,
           endsAt: planned.placement.endsAt,
           content: content ?? null,

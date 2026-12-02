@@ -1676,6 +1676,8 @@ export interface paths {
                         /** @description Ignored; the course comes from the path. */
                         courseId?: number;
                         locationId: components["schemas"]["Id"];
+                        /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, or an online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away from the school loses its room. The room must be free (ROOM_BOOKED). */
+                        roomId?: number | null;
                         startsAt: components["schemas"]["DateTime"];
                         /** Format: date-time */
                         endsAt?: string | null;
@@ -2748,7 +2750,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a room */
+        /**
+         * Delete a room
+         * @description Only a room no session is booked into (ROOM_IN_USE otherwise).
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -2802,6 +2807,15 @@ export interface paths {
                 };
                 /** @description Room not found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ROOM_IN_USE: sessions are booked into this room */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2932,6 +2946,8 @@ export interface components {
         /** @description Fields to change; at least one is needed (EMPTY_UPDATE otherwise). The session's end, new or kept, must be after its start. A new locationId must exist (LOCATION_NOT_FOUND otherwise). A change of location or time is checked against the instructor's other sessions; see ScheduleConflict. */
         SessionUpdate: {
             locationId?: components["schemas"]["Id"];
+            /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, or an online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away from the school loses its room. The room must be free (ROOM_BOOKED). */
+            roomId?: number | null;
             startsAt?: components["schemas"]["DateTime"];
             /**
              * Format: date-time
@@ -2992,6 +3008,10 @@ export interface components {
             locationId: number;
             /** @description The location's name, for display. */
             location: string;
+            /** @description The school room, for sessions at the school and online ones taught from it. */
+            roomId: number | null;
+            /** @description The room's name, for display. */
+            room: string | null;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
@@ -3060,7 +3080,7 @@ export interface components {
             page: number;
             limit: number;
         };
-        /** @description 409 when a new or moved session doesn't fit the instructor's day. Codes: INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before, or on to the session after, on the same day, by public transport or on foot, according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed. Also SESSION_EXISTS (the course already has a session at that start time). */
+        /** @description 409 when a new or moved session doesn't fit the instructor's day. Codes: INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before, or on to the session after, on the same day, by public transport or on foot, according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed. Also, never overridable: SESSION_EXISTS (the course already has a session at that start time) and ROOM_BOOKED (another session has the room at that time). */
         ScheduleConflict: components["schemas"]["Error"];
         Error: {
             error: {

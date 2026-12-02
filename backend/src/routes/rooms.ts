@@ -62,11 +62,23 @@ router.patch("/:id", requireAuth, requireRole("admin"), async (req, res) => {
 router.delete("/:id", requireAuth, requireRole("admin"), async (req, res) => {
   try {
     const id = Number(req.params.id);
+
+    const sessions = await prisma.classSession.count({ where: { roomId: id } });
+    if (sessions > 0) {
+      return errorResponse(res, 409,
+        `${sessions} session${sessions === 1 ? " is" : "s are"} booked into this room. Move them to another room first.`,
+        "ROOM_IN_USE");
+    }
+
     await prisma.room.delete({ where: { id } });
     return res.status(200).json({ data: { message: "Room deleted successfully" } });
   } catch (err) {
     console.error(err);
     if (isPrismaError(err, "P2025")) return errorResponse(res, 404, "Room not found", "ROOM_NOT_FOUND");
+    // A session booked between the count and the delete.
+    if (isPrismaError(err, "P2003")) {
+      return errorResponse(res, 409, "Sessions are booked into this room. Move them first.", "ROOM_IN_USE");
+    }
     return errorResponse(res, 500, "Failed to delete room", "DELETE_ROOM_ERROR");
   }
 });

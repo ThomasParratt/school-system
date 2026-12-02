@@ -71,6 +71,8 @@ model ClassSession {
 	id         Int      @id @default(autoincrement())
 	courseId   Int      @map("course_id")
 	locationId Int      @map("location_id")
+	// Set for sessions at the school, and online sessions taught from it.
+	roomId     Int?     @map("room_id")
 	startsAt   DateTime @map("starts_at")
 	// Defaults to 45 minutes after startsAt (one lesson) when a request leaves it out.
 	endsAt     DateTime @map("ends_at")
@@ -80,9 +82,11 @@ model ClassSession {
 
 	course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 	location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+	room     Room?    @relation(fields: [roomId], references: [id], onDelete: Restrict)
 
 	@@unique([courseId, startsAt])
 	@@index([locationId])
+	@@index([roomId, startsAt])
 	@@map("class_sessions")
 }
 
@@ -131,6 +135,8 @@ model Room {
 	sortOrder Int      @default(0) @map("sort_order")
 	createdAt DateTime @default(now()) @map("created_at")
 	updatedAt DateTime @updatedAt @map("updated_at")
+
+	sessions ClassSession[]
 
 	@@map("rooms")
 }

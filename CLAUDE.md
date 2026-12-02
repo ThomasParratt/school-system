@@ -53,6 +53,8 @@ Sessions have a `locationId` (a `Location` row that admins manage on the Locatio
 
 Creating or moving a session (`POST /courses/{id}/sessions`, `PATCH /sessions/{id}`, `PATCH /users/me/sessions/{id}`) runs `checkSchedule` (`src/lib/schedule.ts`) against the instructor's other sessions. It answers 409 `INSTRUCTOR_DOUBLE_BOOKED` for an overlap, or `INSUFFICIENT_TRAVEL_TIME` when the earlier or later session that day is somewhere the instructor can't reach with `TRAVEL_BUFFER_MINUTES` (10) to spare. Giving a course a new instructor (`PATCH /courses/{id}`) runs the same check on each of its sessions that hasn't ended (`checkReassignment`). Admins can resend with `ignoreConflicts: true`; instructors can't. Online sessions count as taught from the location's `teachFrom`, or from the location with `isSchool`.
 
+Sessions at the school, and online sessions taught from it (the default), are booked into one of the school's rooms (`roomId`, `Room` model); other sessions have none. `planSession` (`src/lib/sessions.ts`) enforces this (`ROOM_REQUIRED`, `ROOM_NOT_ALLOWED`) and blocks double-booking a room with 409 `ROOM_BOOKED`, which `ignoreConflicts` doesn't override. Sessions saved before rooms existed only need a room once their place, room or time changes.
+
 Travel times and address lookups come from Digitransit (`src/lib/travel.ts`): public transport or walking, whichever arrives first. It needs `DIGITRANSIT_API_KEY`. Without the key, or when Digitransit can't answer, the change is saved and the response carries `warnings`, which the frontend shows. Tests never call Digitransit: `tests/setup.ts` unsets the key, and tests install `FakeTravelService` with `useFakeTravel()` (`tests/integration/helpers/travel.ts`).
 
 ### Auth and roles

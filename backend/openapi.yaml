@@ -90,6 +90,16 @@ components:
       properties:
         locationId:
           $ref: "#/components/schemas/Id"
+        roomId:
+          description: >
+            The school room. Required (ROOM_REQUIRED) for a session at the school, or an
+            online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere;
+            a session that moves away from the school loses its room. The room must be
+            free (ROOM_BOOKED).
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 2147483647
         startsAt:
           $ref: "#/components/schemas/DateTime"
         endsAt:
@@ -209,7 +219,7 @@ components:
 
     ClassSession:
       type: object
-      required: [id, courseId, locationId, location, startsAt, endsAt, createdAt]
+      required: [id, courseId, locationId, location, roomId, room, startsAt, endsAt, createdAt]
       properties:
         id:
           type: integer
@@ -223,6 +233,14 @@ components:
         location:
           description: The location's name, for display.
           type: string
+        roomId:
+          description: The school room, for sessions at the school and online ones taught from it.
+          type: integer
+          nullable: true
+        room:
+          description: The room's name, for display.
+          type: string
+          nullable: true
         startsAt:
           type: string
           format: date-time
@@ -396,7 +414,8 @@ components:
         INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before,
         or on to the session after, on the same day, by public transport or on foot,
         according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed.
-        Also SESSION_EXISTS (the course already has a session at that start time).
+        Also, never overridable: SESSION_EXISTS (the course already has a session at
+        that start time) and ROOM_BOOKED (another session has the room at that time).
       allOf:
         - $ref: "#/components/schemas/Error"
 
@@ -1717,6 +1736,16 @@ paths:
                   description: Ignored; the course comes from the path.
                 locationId:
                   $ref: "#/components/schemas/Id"
+                roomId:
+                  description: >
+                    The school room. Required (ROOM_REQUIRED) for a session at the school, or an
+                    online session taught from it, and not allowed (ROOM_NOT_ALLOWED) elsewhere;
+                    a session that moves away from the school loses its room. The room must be
+                    free (ROOM_BOOKED).
+                  type: integer
+                  nullable: true
+                  minimum: 1
+                  maximum: 2147483647
                 startsAt:
                   $ref: "#/components/schemas/DateTime"
                 endsAt:
@@ -2618,6 +2647,7 @@ paths:
 
     delete:
       summary: Delete a room
+      description: Only a room no session is booked into (ROOM_IN_USE otherwise).
       security:
         - bearerAuth: [admin]
       parameters:
@@ -2664,6 +2694,13 @@ paths:
 
         "404":
           description: "Room not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: "ROOM_IN_USE: sessions are booked into this room"
           content:
             application/json:
               schema:
