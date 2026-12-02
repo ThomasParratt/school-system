@@ -95,8 +95,8 @@ router.patch(
     try {
       const sessionId = Number(req.params.id);
 
-      const { locationId, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
-      const result = await updateSession(sessionId, null, { locationId, startsAt, endsAt, content, homework }, ignoreConflicts === true);
+      const { locationId, roomId, online, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
+      const result = await updateSession(sessionId, null, { locationId, roomId, online, startsAt, endsAt, content, homework }, ignoreConflicts === true);
       return res.status(result.status).json(result.body);
     } catch (err: unknown) {
       console.error(err);

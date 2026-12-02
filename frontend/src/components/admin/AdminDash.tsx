@@ -3,6 +3,9 @@ import Students from "./Students";
 import Courses from "./Courses";
 import Calendar from "./Calendar";
 import Locations from "./Locations";
+import Rooms from "./Rooms";
+import RoomSchedule from "../rooms/RoomSchedule";
+import { ROOM_SCHEDULE_PANEL } from "../rooms/roomSchedulePanel";
 import { useAuth } from "../../context/useAuth";
 import { getAllUsers } from "../../services/userService";
 import { getAllCourses } from "../../services/courseService";
@@ -57,7 +60,7 @@ export default function AdminDash() {
   const fullPanel = "flex-1 min-h-0 w-full max-w-4xl mx-auto bg-gray-100 rounded-xl p-6 flex flex-col text-left";
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 gap-4 pt-4">
+    <div className="flex flex-col flex-1 min-h-0 gap-4 pt-4 print:block print:pt-0">
       {tab === "overview" && (
         <div className="flex flex-1 min-h-0 gap-4">
           {/* Side column */}
@@ -95,8 +98,16 @@ export default function AdminDash() {
       )}
 
       {tab === "locations" && (
-        <div className={fullPanel}>
-          <Locations token={token} />
+        // Both lists at full height, with the panel scrolling as a whole.
+        <div className={`${fullPanel} gap-8 overflow-y-auto`}>
+          <div className="shrink-0"><Locations token={token} /></div>
+          <div className="shrink-0"><Rooms token={token} /></div>
+        </div>
+      )}
+
+      {tab === "rooms" && (
+        <div className={ROOM_SCHEDULE_PANEL}>
+          <RoomSchedule token={token} />
         </div>
       )}
 

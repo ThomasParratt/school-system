@@ -48,7 +48,7 @@ describe("/locations", () => {
 
       expect(response.status).toBe(201);
       expect(response).toSatisfyApiSpec();
-      expect(response.body.data).toMatchObject({ name: "Main Campus", ...CAMPUS, online: false, isSchool: false });
+      expect(response.body.data).toMatchObject({ name: "Main Campus", ...CAMPUS, isSchool: false });
       expect(response.body.warnings).toBeUndefined();
     });
 
@@ -91,44 +91,8 @@ describe("/locations", () => {
       expect(response.body.warnings).toEqual([expect.stringContaining("couldn't be looked up")]);
     });
 
-    it("creates an online location without looking anything up", async () => {
-      const response = await request(app)
-        .post("/locations")
-        .set("Authorization", `Bearer ${await loginAsAdmin()}`)
-        .send({ name: "Online", online: true });
-
-      expect(response.status).toBe(201);
-      expect(response.body.data).toMatchObject({ online: true, address: null, teachFromId: null });
-      expect(travel.geocodeCalls).toBe(0);
-    });
-
-    it.each([
-      ["an online location with an address", { online: true, address: "Kaivokatu 1, Helsinki" }],
-      ["an online school", { online: true, isSchool: true }],
-      ["a teachFromId on a location that isn't online", { teachFromId: 1 }],
-    ])("rejects %s", async (_case, fields) => {
-      const response = await request(app)
-        .post("/locations")
-        .set("Authorization", `Bearer ${await loginAsAdmin()}`)
-        .send({ name: "Bad", ...fields });
-
-      expect(response.status).toBe(400);
-      expect(response.body.error.code).toBe("VALIDATION_ERROR");
-    });
-
-    it("rejects an online location taught from another online location", async () => {
-      const online = await createLocation({ online: true });
-
-      const response = await request(app)
-        .post("/locations")
-        .set("Authorization", `Bearer ${await loginAsAdmin()}`)
-        .send({ name: "Online 2", online: true, teachFromId: online.id });
-
-      expect(response.status).toBe(400);
-    });
-
-    it("keeps only one school", async () => {
-      const old = await createLocation({ isSchool: true });
+    it("doesn't let a new location become the school", async () => {
+      const school = await createLocation({ isSchool: true });
 
       const response = await request(app)
         .post("/locations")
@@ -136,8 +100,8 @@ describe("/locations", () => {
         .send({ name: "New school", isSchool: true });
 
       expect(response.status).toBe(201);
-      expect(response.body.data.isSchool).toBe(true);
-      expect((await prisma.location.findUniqueOrThrow({ where: { id: old.id } })).isSchool).toBe(false);
+      expect(response.body.data.isSchool).toBe(false);
+      expect((await prisma.location.findUniqueOrThrow({ where: { id: school.id } })).isSchool).toBe(true);
     });
 
     it("rejects a duplicate name", async () => {
@@ -203,6 +167,34 @@ describe("/locations", () => {
     });
   });
 
+  describe("the school", () => {
+    it("can have its name and address changed, but can't stop being the school", async () => {
+      const school = await createLocation({ name: "School", isSchool: true });
+      const token = await loginAsAdmin();
+
+      const renamed = await request(app)
+        .patch(`/locations/${school.id}`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ name: "Main school", address: "Kaivokatu 1, Helsinki", isSchool: false });
+      expect(renamed.status).toBe(200);
+      expect(renamed.body.data).toMatchObject({ name: "Main school", isSchool: true, ...CAMPUS });
+
+    });
+
+    it("can't be deleted", async () => {
+      const school = await createLocation({ isSchool: true });
+
+      const response = await request(app)
+        .delete(`/locations/${school.id}`)
+        .set("Authorization", `Bearer ${await loginAsAdmin()}`);
+
+      expect(response.status).toBe(409);
+      expect(response).toSatisfyApiSpec();
+      expect(response.body.error.code).toBe("SCHOOL_LOCATION");
+      expect(await prisma.location.count({ where: { id: school.id } })).toBe(1);
+    });
+  });
+
   describe("DELETE", () => {
     it("refuses a location that sessions use", async () => {
       const location = await createLocation();
@@ -217,9 +209,8 @@ describe("/locations", () => {
       expect(response.body.error.code).toBe("LOCATION_IN_USE");
     });
 
-    it("deletes an unused location, and its online locations go back to the school", async () => {
+    it("deletes an unused location", async () => {
       const site = await createLocation();
-      const online = await createLocation({ online: true, teachFromId: site.id });
 
       const response = await request(app)
         .delete(`/locations/${site.id}`)
@@ -227,7 +218,7 @@ describe("/locations", () => {
 
       expect(response.status).toBe(200);
       expect(response).toSatisfyApiSpec();
-      expect((await prisma.location.findUniqueOrThrow({ where: { id: online.id } })).teachFromId).toBeNull();
+      expect(await prisma.location.count({ where: { id: site.id } })).toBe(0);
     });
   });
 });

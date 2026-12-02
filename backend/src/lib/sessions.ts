@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { checkSchedule, type Placement } from "./schedule.js";
+import { formatDay, formatTime } from "./schoolTime.js";
 
 /** One lesson. A session without a stated end is one lesson long. */
 export const DEFAULT_SESSION_MINUTES = 45;
@@ -9,12 +10,15 @@ export function defaultEndsAt(startsAt: Date): Date {
   return new Date(startsAt.getTime() + DEFAULT_SESSION_MINUTES * 60 * 1000);
 }
 
-/** The columns a session is answered with. toSession() turns the location into its name. */
+/** The columns a session is answered with. toSession() turns the location and room into names. */
 export const SESSION_SELECT = {
   id: true,
   courseId: true,
   locationId: true,
   location: { select: { name: true } },
+  roomId: true,
+  room: { select: { name: true } },
+  online: true,
   startsAt: true,
   endsAt: true,
   content: true,
@@ -26,7 +30,7 @@ type SessionRow = Prisma.ClassSessionGetPayload<{ select: typeof SESSION_SELECT 
 
 /** A session as the API answers it (the spec's ClassSession). */
 export function toSession(row: SessionRow) {
-  return { ...row, location: row.location.name };
+  return { ...row, location: row.location.name, room: row.room?.name ?? null };
 }
 
 /** The fields of a create or update body that decide where and when a session is. */
@@ -35,22 +39,45 @@ export type SessionPlacementInput = {
   startsAt?: string | undefined;
   /** null: one lesson after the start. */
   endsAt?: string | null | undefined;
+  roomId?: number | null | undefined;
 };
 
-type ExistingSession = { id: number; courseId: number; locationId: number; startsAt: Date; endsAt: Date };
+type ExistingSession = {
+  id: number;
+  courseId: number;
+  locationId: number;
+  roomId: number | null;
+  startsAt: Date;
+  endsAt: Date;
+};
+
+type PlanError = { error: { status: number; message: string; code: string } };
+
+const planError = (status: number, message: string, code: string): PlanError => ({ error: { status, message, code } });
 
 export type PlannedSession =
-  | { error: { status: number; message: string; code: string } }
+  | PlanError
   | {
       placement: Placement;
-      /** Whether the place or time changes, so the instructor's schedule needs checking. */
+      roomId: number | null;
+      /** Whether the place, room or time changes, so the schedules need checking. */
       moved: boolean;
     };
 
 /**
+ * Whether sessions at a location are booked into one of the school's rooms: those at
+ * the school, online or not. Null when the location doesn't exist.
+ */
+async function usesRooms(locationId: number): Promise<boolean | null> {
+  const location = await prisma.location.findUnique({ where: { id: locationId }, select: { isSchool: true } });
+  return location ? location.isSchool : null;
+}
+
+/**
  * Where and when a new or changed session would be, from the request body and the
- * session as it is now (none when creating). Checks the rules the spec can't: the
- * end is after the start, and the location exists.
+ * session as it is now (none when creating). Checks the rules the spec can't: the end
+ * is after the start, the location and room exist, a session at the school has a room
+ * (and no other has one), and the room is free.
  */
 export async function planSession(
   courseId: number,
@@ -73,10 +100,15 @@ export async function planSession(
   if (locationId === undefined) {
     return { error: { status: 400, message: "locationId is required", code: "VALIDATION_ERROR" } };
   }
-  if (input.locationId !== undefined) {
-    const location = await prisma.location.findUnique({ where: { id: locationId }, select: { id: true } });
-    if (!location) return { error: { status: 400, message: "Location not found", code: "LOCATION_NOT_FOUND" } };
+  const atSchool = await usesRooms(locationId);
+  if (atSchool === null) return planError(400, "Location not found", "LOCATION_NOT_FOUND");
+
+  // A room given for a place without rooms is a mistake; one kept from before the
+  // session moved away from the school is dropped.
+  if (!atSchool && input.roomId !== undefined && input.roomId !== null) {
+    return planError(400, "Only sessions at the school have a room", "ROOM_NOT_ALLOWED");
   }
+  const roomId = atSchool ? (input.roomId !== undefined ? input.roomId : existing?.roomId ?? null) : null;
 
   // The unique (courseId, startsAt) constraint, checked first so it isn't reported as
   // the instructor being double-booked.
@@ -92,16 +124,47 @@ export async function planSession(
 
   const moved = !existing ||
     existing.locationId !== locationId ||
+    existing.roomId !== roomId ||
     existing.startsAt.getTime() !== startsAt.getTime() ||
     existing.endsAt.getTime() !== endsAt.getTime();
 
+  // Sessions saved before rooms existed keep working for edits that don't move them.
+  if (atSchool && roomId === null && moved) {
+    return planError(400, "Choose a room: sessions at the school, online or not, need one", "ROOM_REQUIRED");
+  }
+
+  if (roomId !== null && moved) {
+    const room = await prisma.room.findUnique({ where: { id: roomId }, select: { name: true } });
+    if (!room) return planError(400, "Room not found", "ROOM_NOT_FOUND");
+
+    // A room holds one class at a time, so this can't be overridden.
+    const booked = await prisma.classSession.findFirst({
+      where: {
+        roomId,
+        startsAt: { lt: endsAt },
+        endsAt: { gt: startsAt },
+        ...(existing && { id: { not: existing.id } }),
+      },
+      orderBy: { startsAt: "asc" },
+      select: { startsAt: true, endsAt: true, course: { select: { title: true } } },
+    });
+    if (booked) {
+      return planError(409,
+        `${room.name} is booked for ${booked.course.title} from ${formatTime(booked.startsAt)} to ` +
+        `${formatTime(booked.endsAt)} on ${formatDay(booked.startsAt)}.`,
+        "ROOM_BOOKED");
+    }
+  }
+
   return {
     placement: { ...(existing && { sessionId: existing.id }), courseId, locationId, startsAt, endsAt },
+    roomId,
     moved,
   };
 }
 
 export type SessionUpdateInput = SessionPlacementInput & {
+  online?: boolean | undefined;
   content?: string | null | undefined;
   homework?: string | null | undefined;
 };
@@ -124,18 +187,18 @@ export async function updateSession(
   input: SessionUpdateInput,
   ignoreConflicts: boolean,
 ): Promise<RouteAnswer> {
-  const { locationId, startsAt, endsAt, content, homework } = input;
-  if ([locationId, startsAt, endsAt, content, homework].every(value => value === undefined)) {
+  const { locationId, roomId, online, startsAt, endsAt, content, homework } = input;
+  if ([locationId, roomId, online, startsAt, endsAt, content, homework].every(value => value === undefined)) {
     return failure(400, "No valid fields provided", "EMPTY_UPDATE");
   }
 
   const existing = await prisma.classSession.findFirst({
     where: { id: sessionId, ...(instructorId !== null && { course: { instructorId } }) },
-    select: { id: true, courseId: true, locationId: true, startsAt: true, endsAt: true },
+    select: { id: true, courseId: true, locationId: true, roomId: true, startsAt: true, endsAt: true },
   });
   if (!existing) return failure(404, "Session not found", "SESSION_NOT_FOUND");
 
-  const planned = await planSession(existing.courseId, { locationId, startsAt, endsAt }, existing);
+  const planned = await planSession(existing.courseId, { locationId, roomId, startsAt, endsAt }, existing);
   if ("error" in planned) return failure(planned.error.status, planned.error.message, planned.error.code);
 
   let warnings: string[] = [];
@@ -150,8 +213,10 @@ export async function updateSession(
     where: { id: sessionId },
     data: {
       locationId: placement.locationId,
+      roomId: planned.roomId,
       startsAt: placement.startsAt,
       endsAt: placement.endsAt,
+      ...(online !== undefined && { online }),
       ...(content !== undefined && { content }),
       ...(homework !== undefined && { homework }),
     },

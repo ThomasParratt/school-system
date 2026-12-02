@@ -5,7 +5,8 @@ import CrudModal from "../admin/CrudModal";
 import { locationError, toSessionUpdate } from "../../lib/validation";
 import { saveWithScheduleCheck } from "../../lib/scheduleSave";
 import { useLocations } from "../../hooks/useLocations";
-import LocationSelect from "../LocationSelect";
+import SessionPlaceFields from "../SessionPlaceFields";
+import { useRooms } from "../../hooks/useRooms";
 import { updateSession } from "../../services/sessionService";
 import LessonList from "../LessonList";
 import ScrollArea from "../ScrollArea";
@@ -14,6 +15,7 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
     const [editForm, setEditForm] = useState<Partial<Session>>({});
     const { locations } = useLocations(token);
+    const rooms = useRooms(token);
 
     const getCourseTitle = (courseId?: number) =>
         courseId === undefined
@@ -57,6 +59,8 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                                     setSelectedSession(session);
                                     setEditForm({
                                         locationId: session.locationId,
+                                            roomId: session.roomId,
+                                            online: session.online,
                                         content: session.content ?? "",
                                         homework: session.homework ?? ""
                                     });
@@ -79,14 +83,14 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                 <h2 className="text-lg font-bold mb-4">
                     {`${getCourseTitle(selectedSession?.courseId)}`}
                 </h2>
-                <p className="flex justify-between items-center mb-2">
-                    <strong>Location</strong>
-                    <LocationSelect
-                        locations={locations}
-                        value={editForm.locationId}
-                        onChange={(locationId) => setEditForm(prev => ({ ...prev, locationId }))}
-                    />
-                </p>
+                <SessionPlaceFields
+                    locations={locations}
+                    rooms={rooms}
+                    locationId={editForm.locationId}
+                    roomId={editForm.roomId}
+                    online={editForm.online}
+                    onChange={(place) => setEditForm(prev => ({ ...prev, ...place }))}
+                />
                 <p className="flex justify-between items-center mb-2">
                     <strong>Content</strong>
                     <textarea

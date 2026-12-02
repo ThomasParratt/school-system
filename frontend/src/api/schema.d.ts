@@ -1676,6 +1676,10 @@ export interface paths {
                         /** @description Ignored; the course comes from the path. */
                         courseId?: number;
                         locationId: components["schemas"]["Id"];
+                        /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, online or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere. The room must be free (ROOM_BOOKED). */
+                        roomId?: number | null;
+                        /** @description Taught online, from the session's location (where the instructor is). Defaults to false. */
+                        online?: boolean;
                         startsAt: components["schemas"]["DateTime"];
                         /** Format: date-time */
                         endsAt?: string | null;
@@ -2424,7 +2428,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a location
-         * @description Only a location no session uses (LOCATION_IN_USE otherwise). Online locations taught from it go back to being taught from the school.
+         * @description Only a location no session uses (LOCATION_IN_USE otherwise), and never the school (SCHOOL_LOCATION).
          */
         delete: {
             parameters: {
@@ -2486,7 +2490,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description LOCATION_IN_USE: sessions take place here */
+                /** @description LOCATION_IN_USE: sessions take place here, or SCHOOL_LOCATION: it is the school */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2597,6 +2601,417 @@ export interface paths {
         };
         trace?: never;
     };
+    "/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the school's rooms
+         * @description In the room schedule's order (sortOrder, then name). Not paged.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description All rooms */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Room"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires admin or instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a room */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RoomFields"] & {
+                        name: components["schemas"]["NonEmptyString"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Room created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Room"];
+                        };
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ROOM_EXISTS: a room with this name exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rooms/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One day's room schedule
+         * @description The rooms, in order, and the sessions booked into them that start on the date (a day in the school's time zone). unassigned lists the day's sessions at the school, online or not, that have no room yet (saved before rooms existed).
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The day, e.g. 2026-12-07. */
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The day's schedule */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: date */
+                                date: string;
+                                rooms: components["schemas"]["Room"][];
+                                sessions: components["schemas"]["ScheduledSession"][];
+                                unassigned: components["schemas"]["ScheduledSession"][];
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid date */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires admin or instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rooms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a room
+         * @description Only a room no session is booked into (ROOM_IN_USE otherwise).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Room deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid ID */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Room not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ROOM_IN_USE: sessions are booked into this room */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Update a room
+         * @description At least one field is needed (EMPTY_UPDATE otherwise).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RoomFields"];
+                };
+            };
+            responses: {
+                /** @description Room updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Room"];
+                        };
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Room not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ROOM_EXISTS: a room with this name exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2619,6 +3034,10 @@ export interface components {
         /** @description Fields to change; at least one is needed (EMPTY_UPDATE otherwise). The session's end, new or kept, must be after its start. A new locationId must exist (LOCATION_NOT_FOUND otherwise). A change of location or time is checked against the instructor's other sessions; see ScheduleConflict. */
         SessionUpdate: {
             locationId?: components["schemas"]["Id"];
+            /** @description The school room. Required (ROOM_REQUIRED) for a session at the school, online or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away from the school loses its room. The room must be free (ROOM_BOOKED). */
+            roomId?: number | null;
+            /** @description Taught online, from the session's location (where the instructor is). */
+            online?: boolean;
             startsAt?: components["schemas"]["DateTime"];
             /**
              * Format: date-time
@@ -2679,6 +3098,12 @@ export interface components {
             locationId: number;
             /** @description The location's name, for display. */
             location: string;
+            /** @description The school room, for sessions at the school (online or not). */
+            roomId: number | null;
+            /** @description The room's name, for display. */
+            room: string | null;
+            /** @description Taught online, from the location (where the instructor is). */
+            online: boolean;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
@@ -2697,24 +3122,46 @@ export interface components {
         Location: {
             id: number;
             name: string;
-            /** @description A street address in Finland. Null for online locations, or when not known yet. */
+            /** @description A street address in Finland. Null when not known. */
             address: string | null;
             /** @description Looked up from the address. Null when there is no address or it couldn't be looked up yet. */
             latitude: number | null;
             longitude: number | null;
-            online: boolean;
-            /** @description The school. Online sessions are taught from it unless teachFromId says otherwise. */
+            /** @description The school, of which there is always exactly one. Sessions there, online or not, are booked into its rooms. Read-only: the school can't be changed or deleted, only renamed and given an address. */
             isSchool: boolean;
-            /** @description For an online location, where its sessions are taught from. Null means the school. */
-            teachFromId: number | null;
         };
-        /** @description An online location has no address and can't be the school; only an online location has a teachFromId, which must be a location that isn't online. Making a location the school stops the previous one being it. A new address is looked up with Digitransit, nearest the school first. It must be a street address with a house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit can't be reached, it is saved as typed, without coordinates, with a warning. */
+        /** @description A location is where the instructor is, also for an online session. A new address is looked up with Digitransit, nearest the school first. It must be a street address with a house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit can't be reached, it is saved as typed, without coordinates, with a warning. */
         LocationFields: {
             name?: components["schemas"]["NonEmptyString"];
             address?: string | null;
-            online?: boolean;
-            isSchool?: boolean;
-            teachFromId?: number | null;
+        };
+        /** @description A room at the school. */
+        Room: {
+            id: number;
+            name: string;
+            /** @description The room schedule's columns go by sortOrder, then name. */
+            sortOrder: number;
+        };
+        RoomFields: {
+            name?: components["schemas"]["NonEmptyString"];
+            sortOrder?: number;
+        };
+        /** @description A session on the room schedule. */
+        ScheduledSession: {
+            id: number;
+            roomId: number | null;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description The course's title. */
+            course: string;
+            language: components["schemas"]["Language"];
+            /** @description The instructor's full name. */
+            instructor: string;
+            /** @description The student's full name when the course has exactly one (a one-to-one course). */
+            student: string | null;
+            online: boolean;
         };
         CourseWithInstructor: components["schemas"]["Course"] & {
             instructor: {
@@ -2736,7 +3183,7 @@ export interface components {
             page: number;
             limit: number;
         };
-        /** @description 409 when a new or moved session doesn't fit the instructor's day. Codes: INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before, or on to the session after, on the same day, by public transport or on foot, according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed. Also SESSION_EXISTS (the course already has a session at that start time). */
+        /** @description 409 when a new or moved session doesn't fit the instructor's day. Codes: INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before, or on to the session after, on the same day, by public transport or on foot, according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed. Also, never overridable: SESSION_EXISTS (the course already has a session at that start time) and ROOM_BOOKED (another session has the room at that time). */
         ScheduleConflict: components["schemas"]["Error"];
         Error: {
             error: {

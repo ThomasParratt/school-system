@@ -19,6 +19,8 @@ const MESSAGES: Record<string, string> = {
     EMPTY_UPDATE: "Change at least one field before saving.",
     LOCATION_NOT_FOUND: "That location no longer exists. Reload the page.",
     LOCATION_EXISTS: "A location with this name already exists.",
+    ROOM_EXISTS: "A room with this name already exists.",
+    ROOM_NOT_FOUND: "That room no longer exists. Reload the page.",
 };
 
 /** Codes whose API message is written for the user and says more than a fixed text could. */
@@ -27,6 +29,11 @@ const SHOWN_AS_IS = new Set([
     "INSUFFICIENT_TRAVEL_TIME",
     "LOCATION_IN_USE",
     "ADDRESS_NOT_FOUND",
+    "ROOM_BOOKED",
+    "ROOM_REQUIRED",
+    "ROOM_NOT_ALLOWED",
+    "ROOM_IN_USE",
+    "SCHOOL_LOCATION",
 ]);
 
 /** A message for the user about a failed action. Unknown API errors keep their code, e.g. "… (FETCH_USERS_ERROR)". */

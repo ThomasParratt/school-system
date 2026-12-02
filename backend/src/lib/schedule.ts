@@ -28,18 +28,13 @@ export type Placement = {
   endsAt: Date;
 };
 
-const PLACE_SELECT = {
+// A session's location is where the instructor is, also for an online session.
+const LOCATION_SELECT = {
   id: true,
   name: true,
   address: true,
   latitude: true,
   longitude: true,
-  online: true,
-} as const;
-
-const LOCATION_SELECT = {
-  ...PLACE_SELECT,
-  teachFrom: { select: PLACE_SELECT },
 } as const;
 
 const NEIGHBOUR_SELECT = {
@@ -49,9 +44,8 @@ const NEIGHBOUR_SELECT = {
   location: { select: LOCATION_SELECT },
 } as const;
 
-type Place = { id: number; name: string; address: string | null; latitude: number | null; longitude: number | null; online: boolean };
-type SessionLocation = Place & { teachFrom: Place | null };
-type ScheduledSession = { title: string; startsAt: Date; endsAt: Date; location: SessionLocation };
+type Place = { id: number; name: string; address: string | null; latitude: number | null; longitude: number | null };
+type ScheduledSession = { title: string; startsAt: Date; endsAt: Date; location: Place };
 
 const MINUTE_MS = 60 * 1000;
 
@@ -127,13 +121,6 @@ export async function checkSchedule(placement: Placement, instructorId?: number)
   return { conflict: null, warnings };
 }
 
-/** Where the instructor is for a session: an online one is taught from teachFrom, or the school. */
-async function placeOf(location: SessionLocation): Promise<Place | null> {
-  if (!location.online) return location;
-  if (location.teachFrom && !location.teachFrom.online) return location.teachFrom;
-  return prisma.location.findFirst({ where: { isSchool: true }, select: PLACE_SELECT });
-}
-
 /**
  * Looks an address up, preferring matches near the school, so an address typed without
  * a city finds the one in the school's town. Null when it isn't a real street address.
@@ -171,11 +158,8 @@ async function coordinatesOf(place: Place): Promise<Coordinates | null> {
 }
 
 async function checkTravel(from: ScheduledSession, to: ScheduledSession, warnings: string[]): Promise<ScheduleConflict | null> {
-  const [origin, destination] = await Promise.all([placeOf(from.location), placeOf(to.location)]);
-  if (!origin || !destination) {
-    warnings.push("Travel time to or from an online session wasn't checked: no location is marked as the school.");
-    return null;
-  }
+  const origin = from.location;
+  const destination = to.location;
   if (origin.id === destination.id) return null;
 
   const route = `from ${origin.name} to ${destination.name}`;

@@ -90,6 +90,18 @@ components:
       properties:
         locationId:
           $ref: "#/components/schemas/Id"
+        roomId:
+          description: >
+            The school room. Required (ROOM_REQUIRED) for a session at the school, online
+            or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere; a session that moves away
+            from the school loses its room. The room must be free (ROOM_BOOKED).
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 2147483647
+        online:
+          description: Taught online, from the session's location (where the instructor is).
+          type: boolean
         startsAt:
           $ref: "#/components/schemas/DateTime"
         endsAt:
@@ -209,7 +221,7 @@ components:
 
     ClassSession:
       type: object
-      required: [id, courseId, locationId, location, startsAt, endsAt, createdAt]
+      required: [id, courseId, locationId, location, roomId, room, online, startsAt, endsAt, createdAt]
       properties:
         id:
           type: integer
@@ -223,6 +235,17 @@ components:
         location:
           description: The location's name, for display.
           type: string
+        roomId:
+          description: The school room, for sessions at the school (online or not).
+          type: integer
+          nullable: true
+        room:
+          description: The room's name, for display.
+          type: string
+          nullable: true
+        online:
+          description: Taught online, from the location (where the instructor is).
+          type: boolean
         startsAt:
           type: string
           format: date-time
@@ -260,7 +283,7 @@ components:
 
     Location:
       type: object
-      required: [id, name, address, latitude, longitude, online, isSchool, teachFromId]
+      required: [id, name, address, latitude, longitude, isSchool]
       properties:
         id:
           type: integer
@@ -268,7 +291,7 @@ components:
         name:
           type: string
         address:
-          description: A street address in Finland. Null for online locations, or when not known yet.
+          description: A street address in Finland. Null when not known.
           type: string
           nullable: true
         latitude:
@@ -278,22 +301,17 @@ components:
         longitude:
           type: number
           nullable: true
-        online:
-          type: boolean
         isSchool:
-          description: The school. Online sessions are taught from it unless teachFromId says otherwise.
+          description: >
+            The school, of which there is always exactly one. Sessions there, online or not,
+            are booked into its rooms. Read-only: the school can't be changed or deleted,
+            only renamed and given an address.
           type: boolean
-        teachFromId:
-          description: For an online location, where its sessions are taught from. Null means the school.
-          type: integer
-          nullable: true
 
     LocationFields:
       description: >
-        An online location has no address and can't be the school; only an online
-        location has a teachFromId, which must be a location that isn't online. Making a
-        location the school stops the previous one being it. A new address is looked up
-        with Digitransit, nearest the school first. It must be a street address with a
+        A location is where the instructor is, also for an online session. A new
+        address is looked up with Digitransit, nearest the school first. It must be a street address with a
         house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full
         form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit
         can't be reached, it is saved as typed, without coordinates, with a warning.
@@ -305,15 +323,62 @@ components:
           type: string
           nullable: true
           pattern: "\\S"
-        online:
-          type: boolean
-        isSchool:
-          type: boolean
-        teachFromId:
+
+    Room:
+      description: A room at the school.
+      type: object
+      required: [id, name, sortOrder]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        sortOrder:
+          description: The room schedule's columns go by sortOrder, then name.
+          type: integer
+
+    RoomFields:
+      type: object
+      properties:
+        name:
+          $ref: "#/components/schemas/NonEmptyString"
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 10000
+
+    ScheduledSession:
+      description: A session on the room schedule.
+      type: object
+      required: [id, roomId, startsAt, endsAt, course, language, instructor, student, online]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        roomId:
           type: integer
           nullable: true
-          minimum: 1
-          maximum: 2147483647
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        course:
+          description: The course's title.
+          type: string
+        language:
+          $ref: "#/components/schemas/Language"
+        instructor:
+          description: The instructor's full name.
+          type: string
+        student:
+          description: The student's full name when the course has exactly one (a one-to-one course).
+          type: string
+          nullable: true
+        online:
+          type: boolean
 
     CourseWithInstructor:
       allOf:
@@ -372,7 +437,8 @@ components:
         INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before,
         or on to the session after, on the same day, by public transport or on foot,
         according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed.
-        Also SESSION_EXISTS (the course already has a session at that start time).
+        Also, never overridable: SESSION_EXISTS (the course already has a session at
+        that start time) and ROOM_BOOKED (another session has the room at that time).
       allOf:
         - $ref: "#/components/schemas/Error"
 
@@ -1693,6 +1759,18 @@ paths:
                   description: Ignored; the course comes from the path.
                 locationId:
                   $ref: "#/components/schemas/Id"
+                roomId:
+                  description: >
+                    The school room. Required (ROOM_REQUIRED) for a session at the school, online
+                    or not, and not allowed (ROOM_NOT_ALLOWED) elsewhere. The room must be free
+                    (ROOM_BOOKED).
+                  type: integer
+                  nullable: true
+                  minimum: 1
+                  maximum: 2147483647
+                online:
+                  description: Taught online, from the session's location (where the instructor is). Defaults to false.
+                  type: boolean
                 startsAt:
                   $ref: "#/components/schemas/DateTime"
                 endsAt:
@@ -2349,8 +2427,8 @@ paths:
     delete:
       summary: Delete a location
       description: >
-        Only a location no session uses (LOCATION_IN_USE otherwise). Online locations
-        taught from it go back to being taught from the school.
+        Only a location no session uses (LOCATION_IN_USE otherwise), and never the school
+        (SCHOOL_LOCATION).
       security:
         - bearerAuth: [admin]
       parameters:
@@ -2403,7 +2481,7 @@ paths:
                 $ref: "#/components/schemas/Error"
 
         "409":
-          description: "LOCATION_IN_USE: sessions take place here"
+          description: "LOCATION_IN_USE: sessions take place here, or SCHOOL_LOCATION: it is the school"
           content:
             application/json:
               schema:
@@ -2411,6 +2489,326 @@ paths:
 
         "500":
           description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /rooms:
+    get:
+      summary: List the school's rooms
+      description: In the room schedule's order (sortOrder, then name). Not paged.
+      security:
+        - bearerAuth: [admin, instructor]
+      responses:
+        "200":
+          description: All rooms
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Room"
+
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: "Forbidden - requires admin or instructor role"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: "Server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    post:
+      summary: Create a room
+      security:
+        - bearerAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/RoomFields"
+                - type: object
+                  required: [name]
+                  properties:
+                    name:
+                      $ref: "#/components/schemas/NonEmptyString"
+      responses:
+        "201":
+          description: Room created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Room"
+
+        "400":
+          description: "Invalid input"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: "Forbidden"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: "ROOM_EXISTS: a room with this name exists"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: "Server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+
+  /rooms/schedule:
+    get:
+      summary: One day's room schedule
+      description: >
+        The rooms, in order, and the sessions booked into them that start on the date
+        (a day in the school's time zone). unassigned lists the day's sessions at the
+        school, online or not, that have no room yet (saved before rooms existed).
+      security:
+        - bearerAuth: [admin, instructor]
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day, e.g. 2026-12-07.
+          schema:
+            type: string
+            format: date
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+      responses:
+        "200":
+          description: The day's schedule
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [date, rooms, sessions, unassigned]
+                    properties:
+                      date:
+                        type: string
+                        format: date
+                      rooms:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Room"
+                      sessions:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ScheduledSession"
+                      unassigned:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ScheduledSession"
+
+        "400":
+          description: Invalid date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires admin or instructor role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /rooms/{id}:
+    patch:
+      summary: Update a room
+      description: At least one field is needed (EMPTY_UPDATE otherwise).
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomFields"
+      responses:
+        "200":
+          description: Room updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Room"
+
+        "400":
+          description: "Invalid input"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: "Forbidden"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "404":
+          description: "Room not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: "ROOM_EXISTS: a room with this name exists"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: "Server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    delete:
+      summary: Delete a room
+      description: Only a room no session is booked into (ROOM_IN_USE otherwise).
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Room deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+
+        "400":
+          description: "Invalid ID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: "Forbidden"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "404":
+          description: "Room not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: "ROOM_IN_USE: sessions are booked into this room"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: "Server error"
           content:
             application/json:
               schema:

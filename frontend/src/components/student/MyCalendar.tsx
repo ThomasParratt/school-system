@@ -6,7 +6,7 @@ import type { Course, Session, MyLessonsProps } from "../../types";
 import { getMySession } from "../../services/sessionService";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 
-type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "startsAt" | "endsAt"> & { title?: string };
+type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
 export default function MyStudentCalendar({ token, courses, sessions }: MyLessonsProps) {
   const [clickedSession, setClickedSession] = useState<Session | null>(null)
@@ -64,6 +64,18 @@ export default function MyStudentCalendar({ token, courses, sessions }: MyLesson
                       <strong>Location</strong>
                       <div>{clickedSession.location}</div>
                   </div>
+                  {clickedSession.online && (
+                      <div className="flex justify-between items-center mb-2">
+                          <strong>Online</strong>
+                          <div>Yes, join online</div>
+                      </div>
+                  )}
+                  {clickedSession.room && (
+                      <div className="flex justify-between items-center mb-2">
+                          <strong>Room</strong>
+                          <div>{clickedSession.room}</div>
+                      </div>
+                  )}
                   <div className="flex justify-between items-center mb-2">
                       <strong>Content</strong>
                       <div>{clickedSession.content}</div>

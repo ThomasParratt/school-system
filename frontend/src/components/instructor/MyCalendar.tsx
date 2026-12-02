@@ -9,9 +9,10 @@ import { locationError, toSessionUpdate } from "../../lib/validation";
 import { showError } from "../../lib/errors";
 import { saveWithScheduleCheck } from "../../lib/scheduleSave";
 import { useLocations } from "../../hooks/useLocations";
-import LocationSelect from "../LocationSelect";
+import SessionPlaceFields from "../SessionPlaceFields";
+import { useRooms } from "../../hooks/useRooms";
 
-type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "startsAt" | "endsAt"> & { title?: string };
+type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
 export default function MyCalendar({ token, courses, sessions, refreshSessions }: CalendarProps) {
   const events = useMemo<EventInput[]>(
@@ -28,6 +29,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
   const [clickedSession, setClickedSession] = useState<Session | null>(null)
   const [editForm, setEditForm] = useState<Partial<Session>>({});
   const { locations } = useLocations(token);
+  const rooms = useRooms(token);
 
   async function handleUpdateSession(sessionId: number) {
       if (!token || !editForm) return;
@@ -62,6 +64,8 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
       setClickedSession(session.data);
       setEditForm({
           locationId: session.data.locationId,
+          roomId: session.data.roomId,
+          online: session.data.online,
           content: session.data.content ?? "",
           homework: session.data.homework ?? ""
       });
@@ -89,14 +93,14 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
                     (course: Course) => course.id === clickedSession?.courseId
                 )?.title ?? ""}
             </h2>
-            <p className="flex justify-between items-center mb-2">
-                <strong>Location</strong>
-                <LocationSelect
-                    locations={locations}
-                    value={editForm.locationId}
-                    onChange={(locationId) => setEditForm(prev => ({ ...prev, locationId }))}
-                />
-            </p>
+            <SessionPlaceFields
+                locations={locations}
+                rooms={rooms}
+                locationId={editForm.locationId}
+                roomId={editForm.roomId}
+                online={editForm.online}
+                onChange={(place) => setEditForm(prev => ({ ...prev, ...place }))}
+            />
             <p className="flex justify-between items-center mb-2">
                 <strong>Content</strong>
                 <textarea

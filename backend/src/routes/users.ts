@@ -593,8 +593,8 @@ router.patch(
       const sessionId = Number(req.params.id);
 
       // No ignoreConflicts here: only admins can override a schedule conflict.
-      const { locationId, startsAt, endsAt, content, homework } = req.body;
-      const result = await updateSession(sessionId, userId, { locationId, startsAt, endsAt, content, homework }, false);
+      const { locationId, roomId, online, startsAt, endsAt, content, homework } = req.body;
+      const result = await updateSession(sessionId, userId, { locationId, roomId, online, startsAt, endsAt, content, homework }, false);
       return res.status(result.status).json(result.body);
     } catch (err: unknown) {
       console.error(err);

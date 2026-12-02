@@ -21,6 +21,9 @@ export type UserListItem = Schemas["UserListItem"];
 export type CourseWithInstructor = Schemas["CourseWithInstructor"];
 export type Session = Schemas["ClassSession"];
 export type Location = Schemas["Location"];
+export type Room = Schemas["Room"];
+/** A session on the room schedule, with its course, instructor and (one-to-one) student. */
+export type ScheduledSession = Schemas["ScheduledSession"];
 export type Enrollment = Schemas["Enrollment"];
 export type PageMeta = Schemas["PageMeta"];
 
@@ -64,6 +67,9 @@ export type UpdateSessionBody = ApiRequest<"/sessions/{id}", "patch">;
 export type UpdateMySessionBody = ApiRequest<"/users/me/sessions/{id}", "patch">;
 export type CreateLocationBody = ApiRequest<"/locations", "post">;
 export type UpdateLocationBody = ApiRequest<"/locations/{id}", "patch">;
+export type CreateRoomBody = ApiRequest<"/rooms", "post">;
+export type UpdateRoomBody = ApiRequest<"/rooms/{id}", "patch">;
+export type RoomSchedule = ApiResponse<"/rooms/schedule", "get">["data"];
 
 /**
  * An error body. Looser than the spec's Error schema on purpose: a failed request
@@ -87,10 +93,6 @@ export type UserForm = Partial<CreateUserBody> & { enrollments?: Course[] };
 export type LocationForm = {
     name: string;
     address: string;
-    online: boolean;
-    isSchool: boolean;
-    /** For an online location; null is the school. */
-    teachFromId: number | null;
 };
 
 /** The add/edit form for a course; enrollments are its students. */
