@@ -80,24 +80,59 @@ describe("DigitransitService", () => {
       .rejects.toBeInstanceOf(TravelServiceUnavailable);
   });
 
+  const address = (label: string, street: string, housenumber: string, coordinates: [number, number] = [24.93, 60.17]) => ({
+    geometry: { coordinates },
+    properties: { layer: "address", label, street, housenumber },
+  });
+
   it("geocodes an address within Finland, reading GeoJSON's longitude-first order", async () => {
     const { fetchFn, calls } = fakeFetch({
-      features: [{ geometry: { coordinates: [24.9414, 60.1710] }, properties: { label: "Kaivokatu 1, Helsinki" } }],
+      features: [address("Kansakoulukatu 3, Helsinki", "Kansakoulukatu", "3", [24.933662, 60.167949])],
     });
 
-    const found = await new DigitransitService("key", fetchFn).geocode("Kaivokatu 1");
+    const found = await new DigitransitService("key", fetchFn).geocode("kansakoulukatu 3", { latitude: 60.1, longitude: 24.9 });
 
-    expect(found).toEqual({ latitude: 60.171, longitude: 24.9414, label: "Kaivokatu 1, Helsinki" });
+    expect(found).toEqual({ latitude: 60.167949, longitude: 24.933662, label: "Kansakoulukatu 3, Helsinki" });
     const url = new URL(calls[0]!.url);
     expect(url.origin + url.pathname).toBe("https://api.digitransit.fi/geocoding/v1/search");
-    expect(url.searchParams.get("text")).toBe("Kaivokatu 1");
+    expect(url.searchParams.get("text")).toBe("kansakoulukatu 3");
+    expect(url.searchParams.get("layers")).toBe("address");
     expect(url.searchParams.get("boundary.rect.min_lat")).toBe("59.5");
+    expect(url.searchParams.get("focus.point.lat")).toBe("60.1");
   });
 
   it("answers null for an address it can't find", async () => {
     const { fetchFn } = fakeFetch({ features: [] });
 
     expect(await new DigitransitService("key", fetchFn).geocode("Nowhere")).toBeNull();
+  });
+
+  // Digitransit's search answers its best guess for any text. These are real answers.
+  it.each([
+    ["a business with a similar name", "ddd",
+      { geometry: { coordinates: [24.95, 60.16] }, properties: { layer: "venue", label: "Nina Dodd, Tehtaankatu 14, Helsinki" } }],
+    ["a street without a house number", "Kansakoulukatu, Helsinki",
+      { geometry: { coordinates: [24.93, 60.17] }, properties: { layer: "street", label: "Kansakoulukatu, Helsinki", street: "Kansakoulukatu" } }],
+    ["another house on the street", "Kansakoulukatu 999, Helsinki", address("Kansakoulukatu 8, Helsinki", "Kansakoulukatu", "8")],
+    ["another street with the same number", "Skolhusgatan 3, Helsingfors", address("Skutholminkaari 3, Helsinki", "Skutholminkaari", "3")],
+  ])("rejects %s", async (_case, typed, feature) => {
+    const { fetchFn } = fakeFetch({ features: [feature] });
+
+    expect(await new DigitransitService("key", fetchFn).geocode(typed)).toBeNull();
+  });
+
+  it("takes the first result that is the typed address", async () => {
+    const { fetchFn } = fakeFetch({
+      features: [
+        address("Hämeenkatu 15, Tampere", "Hämeenkatu", "15"),
+        address("Hämeenkatu 10 A 15, Tampere", "Hämeenkatu", "10 A 15", [23.76, 61.5]),
+      ],
+    });
+
+    // Typed without the umlaut; the building number is the 10 of "10 A 15".
+    const found = await new DigitransitService("key", fetchFn).geocode("Hameenkatu 10 A 5, Tampere");
+
+    expect(found).toEqual({ latitude: 61.5, longitude: 23.76, label: "Hämeenkatu 10 A 15, Tampere" });
   });
 });
 

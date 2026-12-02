@@ -3,7 +3,8 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
 import { LOCATION_ORDER } from "../lib/order.js";
-import { getTravelService, TravelServiceUnavailable } from "../lib/travel.js";
+import { TravelServiceUnavailable } from "../lib/travel.js";
+import { lookUpAddress } from "../lib/schedule.js";
 
 const router = Router();
 
@@ -49,19 +50,25 @@ async function locationProblem(location: LocationState, id: number | null): Prom
 }
 
 type Geocoded =
-  | { coordinates: Coordinates; warning?: string }
+  | { address: string | null; coordinates: Coordinates; warning?: string }
   | { notFound: true };
 
-/** Looks the address up. If Digitransit can't be asked, the location is saved without coordinates. */
+/**
+ * Looks the address up. A found address is saved in full as Digitransit has it, e.g.
+ * "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki", so the admin sees what was
+ * matched. If Digitransit can't be asked, the location is saved as typed, without
+ * coordinates.
+ */
 async function geocode(address: string | null): Promise<Geocoded> {
-  if (address === null) return { coordinates: { latitude: null, longitude: null } };
+  if (address === null) return { address, coordinates: { latitude: null, longitude: null } };
   try {
-    const found = await getTravelService().geocode(address);
+    const found = await lookUpAddress(address);
     if (!found) return { notFound: true };
-    return { coordinates: { latitude: found.latitude, longitude: found.longitude } };
+    return { address: found.label, coordinates: { latitude: found.latitude, longitude: found.longitude } };
   } catch (err) {
     if (!(err instanceof TravelServiceUnavailable)) throw err;
     return {
+      address,
       coordinates: { latitude: null, longitude: null },
       warning: `The address couldn't be looked up (${err.message}). Travel times to and from this location ` +
         "will be checked once it can be.",
@@ -69,7 +76,8 @@ async function geocode(address: string | null): Promise<Geocoded> {
   }
 }
 
-const ADDRESS_NOT_FOUND = "Digitransit couldn't find this address in Finland. Check the spelling, or add the city.";
+const ADDRESS_NOT_FOUND = "Digitransit couldn't find this street address in Finland. Enter the street name in " +
+  "Finnish, the house number and the city, e.g. \"Kansakoulukatu 3, Helsinki\".";
 
 /** Saves a location, first clearing the school flag elsewhere if this one is the school. */
 function saveLocation(id: number | null, data: LocationState & Partial<Coordinates>) {
@@ -115,7 +123,7 @@ router.post("/", requireAuth, requireRole("admin"), async (req, res) => {
     const geocoded = await geocode(location.address);
     if ("notFound" in geocoded) return errorResponse(res, 400, ADDRESS_NOT_FOUND, "ADDRESS_NOT_FOUND");
 
-    const created = await saveLocation(null, { ...location, ...geocoded.coordinates });
+    const created = await saveLocation(null, { ...location, address: geocoded.address, ...geocoded.coordinates });
     return res.status(201).json({
       data: created,
       ...(geocoded.warning && { warnings: [geocoded.warning] }),
@@ -158,6 +166,7 @@ router.patch("/:id", requireAuth, requireRole("admin"), async (req, res) => {
     if (location.address !== current.address) {
       const geocoded = await geocode(location.address);
       if ("notFound" in geocoded) return errorResponse(res, 400, ADDRESS_NOT_FOUND, "ADDRESS_NOT_FOUND");
+      location.address = geocoded.address;
       coordinates = geocoded.coordinates;
       warning = geocoded.warning;
     }

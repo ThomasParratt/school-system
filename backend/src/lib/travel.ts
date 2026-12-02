@@ -23,8 +23,12 @@ export class TravelServiceUnavailable extends Error {
 export type TravelEstimate = { arrival: Date | null; complete: boolean };
 
 export interface TravelService {
-  /** The address's coordinates, or null when the address can't be found. */
-  geocode(address: string): Promise<GeocodeResult | null>;
+  /**
+   * The address's coordinates and its full form (the label), or null when it can't be
+   * found as a real street address. `near` ranks matches close to it first, so an
+   * address without a city finds the one near the school.
+   */
+  geocode(address: string, near?: Coordinates): Promise<GeocodeResult | null>;
   /**
    * When someone leaving `from` at `departAt` can be at `to` at the earliest, by public
    * transport or on foot, whichever arrives first.
@@ -73,12 +77,34 @@ type PlanResponse = {
   errors?: { message?: string }[];
 };
 
-type GeocodeResponse = {
-  features?: {
-    geometry?: { coordinates?: [number, number] };
-    properties?: { label?: string; country_a?: string };
-  }[];
+type GeocodeFeature = {
+  geometry?: { coordinates?: [number, number] };
+  properties?: { label?: string; layer?: string; street?: string; housenumber?: string };
 };
+
+type GeocodeResponse = { features?: GeocodeFeature[] };
+
+/** Lower case without accents, so "Hameenkatu" and "Hämeenkatu" compare equal. */
+function normalise(text: string): string {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+/**
+ * Whether a search result is the address that was typed. The search is fuzzy and
+ * answers its best guess for any text: "ddd" finds a café called "Nina Dodd", and
+ * "Kansakoulukatu 999" finds Kansakoulukatu 8. So a result counts only if it is a
+ * street address, its street name is in the text, and its building number is one of
+ * the numbers in the text ("10" of "10 A 15" for "Hämeenkatu 10 A 5").
+ */
+export function matchesTypedAddress(typed: string, feature: GeocodeFeature): boolean {
+  const { layer, street, housenumber } = feature.properties ?? {};
+  if (layer !== "address" || !street || !housenumber) return false;
+  const building = /^\d+/.exec(housenumber)?.[0];
+  const typedNumbers: string[] = typed.match(/\d+/g) ?? [];
+  return building !== undefined &&
+    typedNumbers.includes(building) &&
+    normalise(typed).includes(normalise(street));
+}
 
 /** The Digitransit API, with the subscription key from DIGITRANSIT_API_KEY. */
 export class DigitransitService implements TravelService {
@@ -87,19 +113,22 @@ export class DigitransitService implements TravelService {
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
 
-  async geocode(address: string): Promise<GeocodeResult | null> {
+  async geocode(address: string, near?: Coordinates): Promise<GeocodeResult | null> {
     const params = new URLSearchParams({
       text: address,
-      size: "1",
+      // Several, since the best-ranked one may be another house on the same street.
+      size: "10",
       lang: "fi",
+      layers: "address",
       "boundary.rect.min_lat": String(FINLAND.minLat),
       "boundary.rect.max_lat": String(FINLAND.maxLat),
       "boundary.rect.min_lon": String(FINLAND.minLon),
       "boundary.rect.max_lon": String(FINLAND.maxLon),
+      ...(near && { "focus.point.lat": String(near.latitude), "focus.point.lon": String(near.longitude) }),
     });
     const body = await this.request<GeocodeResponse>(`${GEOCODING_URL}?${params}`, { method: "GET" });
 
-    const feature = body.features?.[0];
+    const feature = body.features?.find(candidate => matchesTypedAddress(address, candidate));
     const coordinates = feature?.geometry?.coordinates;
     if (!feature || !coordinates) return null;
     // GeoJSON order: longitude first.
@@ -179,8 +208,8 @@ export class CachedTravelService implements TravelService {
 
   constructor(private readonly inner: TravelService) {}
 
-  geocode(address: string) {
-    return this.inner.geocode(address);
+  geocode(address: string, near?: Coordinates) {
+    return this.inner.geocode(address, near);
   }
 
   async earliestArrival(from: Coordinates, to: Coordinates, departAt: Date): Promise<TravelEstimate> {

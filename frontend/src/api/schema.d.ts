@@ -2708,7 +2708,7 @@ export interface components {
             /** @description For an online location, where its sessions are taught from. Null means the school. */
             teachFromId: number | null;
         };
-        /** @description An online location has no address and can't be the school; only an online location has a teachFromId, which must be a location that isn't online. Making a location the school stops the previous one being it. A new address is looked up with Digitransit: ADDRESS_NOT_FOUND if it can't be found, or a warning if Digitransit can't be reached (the location is saved without coordinates). */
+        /** @description An online location has no address and can't be the school; only an online location has a teachFromId, which must be a location that isn't online. Making a location the school stops the previous one being it. A new address is looked up with Digitransit, nearest the school first. It must be a street address with a house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit can't be reached, it is saved as typed, without coordinates, with a warning. */
         LocationFields: {
             name?: components["schemas"]["NonEmptyString"];
             address?: string | null;

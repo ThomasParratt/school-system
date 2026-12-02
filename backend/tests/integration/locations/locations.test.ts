@@ -52,6 +52,20 @@ describe("/locations", () => {
       expect(response.body.warnings).toBeUndefined();
     });
 
+    it("saves the address as Digitransit has it, looking near the school first", async () => {
+      const school = await createLocation({ isSchool: true, latitude: 60.1, longitude: 24.9 });
+      travel.addAddress("kaivokatu 1", CAMPUS, "Kaivokatu 1, Helsinki");
+
+      const response = await request(app)
+        .post("/locations")
+        .set("Authorization", `Bearer ${await loginAsAdmin()}`)
+        .send({ name: "Main Campus", address: "kaivokatu 1" });
+
+      expect(response.status).toBe(201);
+      expect(response.body.data.address).toBe("Kaivokatu 1, Helsinki");
+      expect(travel.lastNear).toEqual({ latitude: school.latitude, longitude: school.longitude });
+    });
+
     it("rejects an address Digitransit can't find", async () => {
       const response = await request(app)
         .post("/locations")

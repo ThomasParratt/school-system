@@ -22,12 +22,15 @@ export class FakeTravelService implements TravelService {
   timetablesMissing = false;
   routeCalls = 0;
   geocodeCalls = 0;
+  /** The `near` of the last lookup. */
+  lastNear: Coordinates | undefined;
 
   private readonly addresses = new Map<string, GeocodeResult>();
   private readonly minutes = new Map<string, number>();
 
-  addAddress(address: string, coordinates: Coordinates) {
-    this.addresses.set(address, { ...coordinates, label: address });
+  /** An address the fake finds, answering `label` as its full form (the typed text by default). */
+  addAddress(address: string, coordinates: Coordinates, label = address) {
+    this.addresses.set(address, { ...coordinates, label });
   }
 
   setMinutes(a: Coordinates, b: Coordinates, minutes: number) {
@@ -35,8 +38,9 @@ export class FakeTravelService implements TravelService {
     this.minutes.set(key(b, a), minutes);
   }
 
-  async geocode(address: string): Promise<GeocodeResult | null> {
+  async geocode(address: string, near?: Coordinates): Promise<GeocodeResult | null> {
     this.geocodeCalls += 1;
+    this.lastNear = near;
     if (this.unavailable) throw new TravelServiceUnavailable("Digitransit could not be reached");
     return this.addresses.get(address) ?? null;
   }

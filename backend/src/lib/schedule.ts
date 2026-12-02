@@ -1,7 +1,7 @@
 import { prisma } from "./prisma.js";
 import { SESSION_ORDER } from "./order.js";
 import { formatDay, formatTime, schoolDay } from "./schoolTime.js";
-import { getTravelService, TravelServiceUnavailable, type Coordinates } from "./travel.js";
+import { getTravelService, TravelServiceUnavailable, type Coordinates, type GeocodeResult } from "./travel.js";
 
 // Checks that an instructor can teach a session where and when it is planned: none of
 // their other sessions overlaps it, and on the same day there's time to travel from the
@@ -135,6 +135,22 @@ async function placeOf(location: SessionLocation): Promise<Place | null> {
 }
 
 /**
+ * Looks an address up, preferring matches near the school, so an address typed without
+ * a city finds the one in the school's town. Null when it isn't a real street address.
+ * Throws TravelServiceUnavailable when Digitransit can't be asked.
+ */
+export async function lookUpAddress(address: string): Promise<GeocodeResult | null> {
+  const school = await prisma.location.findFirst({
+    where: { isSchool: true, latitude: { not: null }, longitude: { not: null } },
+    select: { latitude: true, longitude: true },
+  });
+  const near = school?.latitude != null && school.longitude != null
+    ? { latitude: school.latitude, longitude: school.longitude }
+    : undefined;
+  return getTravelService().geocode(address, near);
+}
+
+/**
  * The place's coordinates, looking its address up (and saving the result) if that
  * hasn't been done yet. Null when it has no address or Digitransit can't find it.
  * Throws TravelServiceUnavailable when Digitransit can't be asked.
@@ -145,7 +161,7 @@ async function coordinatesOf(place: Place): Promise<Coordinates | null> {
   }
   if (!place.address) return null;
 
-  const found = await getTravelService().geocode(place.address);
+  const found = await lookUpAddress(place.address);
   if (!found) return null;
   await prisma.location.update({
     where: { id: place.id },
