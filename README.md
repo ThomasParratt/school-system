@@ -18,6 +18,7 @@ The platform supports strict role-based access control (RBAC) with completely se
 * **Frontend:** React, TypeScript, Vite, React Router, Tailwind CSS
 * **Backend:** Node.js, Express, Prisma ORM
 * **Database:** PostgreSQL (with a separate PostgreSQL instance for isolated testing)
+* **External APIs:** Digitransit (Finland's journey planner: GraphQL routing and address geocoding)
 * **DevOps & Tooling:** Docker, Docker Compose, GitHub Actions, Vitest, OpenAPI/Swagger
 
 ---
@@ -31,15 +32,29 @@ The platform supports strict role-based access control (RBAC) with completely se
 ### 2. Administrator Dashboard
 * Full CRUD operations for managing users, creating courses, and scheduling class sessions.
 * Handles student-to-course enrollments via database join tables.
-* Tabs for the overview, each list and the calendar. The open tab is kept in the URL (`?tab=students`), so a refresh or the back button keeps it.
+* Tabs for the overview, each list, locations and the room schedule. The open tab is kept in the URL (`?tab=students`), so a refresh or the back button keeps it.
 * The user, course and session lists are paginated and searchable, and sessions can be filtered by date range.
+* Sessions are added on a weekly calendar: pick a location, whether it is online, a room at the school, and a length of one lesson (45 minutes) or a double lesson. Drag and resize to move them.
+* **Locations and rooms:** admins add the places lessons are taught from, by street address, and the school's rooms. The school itself is a fixed location that can be renamed and given an address but not deleted.
 
 ### 3. Instructor Dashboard
-* A personal dashboard featuring a weekly calendar of their taught courses, lessons, and assigned students.
-* Instructors can click on any calendar session to edit the location, lesson content, or homework payloads without needing admin permissions.
+* A personal dashboard featuring a weekly calendar of their taught courses, lessons, and assigned students. My Lessons lists upcoming lessons first, with the next one highlighted and past lessons collapsed.
+* Instructors can click on any of their sessions to change its location, room, online setting, lesson content or homework, without needing admin permissions. The same scheduling rules apply to them, but they can't override a conflict.
 
 ### 4. Student Dashboard
-* A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks in a clean chronological timeline.
+* A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks, with past lessons collapsed. A lesson's details say which room it is in and whether it is online.
+
+### 5. Scheduling Rules
+Every new or moved session, and every course given to a different instructor, is checked against the instructor's other sessions:
+* **No double booking:** an instructor can't teach two sessions at once.
+* **Travel time:** when the session before or after it on the same day is somewhere else, there must be time to get there by public transport or on foot, whichever is quicker, plus a 10-minute buffer. Journeys come from the [Digitransit](https://digitransit.fi/en/developers/) API, and addresses are checked against its geocoder, so a made-up address is rejected.
+* **Rooms:** a session at the school needs a room, online or not, and a room can't hold two sessions at once.
+
+Admins see why a change conflicts and can save anyway (except for a booked room); instructors can't. When Digitransit can't be reached, the change is saved with a warning that travel time wasn't checked.
+
+### 6. Printable Room Schedule
+* A daily timetable with one column per room, for admins and instructors: each session's course, instructor, one-to-one student and an Online tag, coloured by language.
+* Pick a day and print it as a single A4 landscape page for the noticeboard.
 
 ---
 
@@ -56,7 +71,7 @@ school-system/
 ├── frontend/
 │   └── src/
 │       ├── api/               # Types generated from backend/openapi.yaml
-│       ├── components/        # Separate UI folders for Admin, Instructor, and Student
+│       ├── components/        # Separate UI folders for Admin, Instructor, Student and the room schedule
 │       └── services/          # API calls to the backend
 ├── infra/                     # Infrastructure (Terraform) for the AWS deployment
 ├── docker-compose.dev.yml     # Docker setup for local development
@@ -76,6 +91,9 @@ POSTGRES_USER=postgres
 POSTGRES_PASSWORD=replace-with-a-local-password
 POSTGRES_DB=app
 JWT_SECRET=replace-with-a-long-random-secret
+# Optional: travel-time checks and address lookups. Without it, sessions are saved with
+# a warning that travel time wasn't checked. Get a key at https://portal-api.digitransit.fi/
+DIGITRANSIT_API_KEY=
 ```
 
 
@@ -117,6 +135,9 @@ session, and enrollment management.
 The seeded accounts are not asked to change their password. Accounts you create from the
 administrator dashboard are: log in as one to see the first-login password change.
 
+The seed also gives the school an example address (change it on the Locations tab) and adds
+its five rooms: LEARN 2, SPEAK 5, THINK 6, TRAIN 2 and WRITE 2.
+
 ### 4. Simulating Production
 To run the production-optimized build as a background process, run:
 ```bash
@@ -128,7 +149,7 @@ docker compose -f docker-compose.prod.yml up --build -d
 ## 🛡️ Testing & CI/CD Pipeline
 
 ### Automated Backend Tests
-The backend tests are integration tests written with **Vitest** and supertest. Each one sends real HTTP requests to the Express app and checks the response against `openapi.yaml`. To keep your development data safe from pollution, the test suite automatically directs its queries to a completely separate test database running on port `5433`.
+The backend tests are integration tests written with **Vitest** and supertest. Each one sends real HTTP requests to the Express app and checks the response against `openapi.yaml`. To keep your development data safe from pollution, the test suite automatically directs its queries to a completely separate test database running on port `5433`. The tests never call Digitransit: they use a fake travel service with set journey times.
 
 To run the tests manually, start the test database, then run them from the backend directory:
 ```bash
@@ -173,10 +194,19 @@ The core features are in place. The next work, tracked in [GitHub Issues](https:
 - [ ] **Soft-delete users:** deleting a user currently cascades to their courses, sessions and enrolments. Mark them as deleted instead, so that data is kept (#46).
 
 ### 📅 Scheduling
-- [ ] **Travel-time checks:** block sessions an instructor can't reach in time from their previous one, using structured locations (#48).
-- [ ] **Printable room calendar:** a daily timetable with one column per room, for admins to print (#49).
+- [x] **Travel-time checks:** block sessions an instructor can't reach in time from their previous one, using structured locations (#48).
+- [x] **Printable room calendar:** a daily timetable with one column per room, for admins and instructors to print, with room double-booking blocked (#49).
+- [ ] **Availability** (#75).
+- [ ] **Online lesson links:** a Teams link for each online lesson (#77).
 
 ### ✨ Usability
 - [ ] **Search-as-you-type pickers:** admin forms look up users and courses as you type instead of loading every record (#29).
-- [ ] **Keyboard access:** every control can be triggered with Enter (#45).
-- [ ] **Calendar and dashboard polish:** readable overlapping sessions, theme-matched calendar controls, and fixes to the dashboard side boxes and My Lessons list (#51–#54).
+- [ ] **Filter the calendar from the dashboard boxes:** click an instructor, student or course to show only their sessions (#66).
+- [ ] **My Lessons by course:** a dropdown to choose which course's lessons are listed (#69).
+- [ ] **Levels and grading:** written information on course levels and grading (#68).
+- [x] **Keyboard access:** every control can be triggered with Enter (#45).
+- [x] **Calendar and dashboard polish:** readable overlapping sessions, theme-matched calendar controls, and fixes to the dashboard side boxes and My Lessons list (#51–#54).
+
+### 🧪 Quality and Reach
+- [ ] **End-to-end tests** in a real browser (#65).
+- [ ] **Beyond Finland:** travel times and address lookups use Finland's Digitransit, so other countries need another routing API (#73).
