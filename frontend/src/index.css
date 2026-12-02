@@ -69,3 +69,19 @@
     scrollbar-color: #9ca3af #e5e7eb;
   }
 }
+
+/* Printing the room schedule: one A4 landscape page, colours kept. Everything else on
+   the page (header, controls) is marked print:hidden. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  .room-schedule,
+  .room-schedule * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    break-inside: avoid;
+  }
+}

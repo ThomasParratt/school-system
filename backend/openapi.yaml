@@ -357,6 +357,38 @@ components:
           minimum: 0
           maximum: 10000
 
+    ScheduledSession:
+      description: A session on the room schedule.
+      type: object
+      required: [id, roomId, startsAt, endsAt, course, language, instructor, student, online]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        roomId:
+          type: integer
+          nullable: true
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        course:
+          description: The course's title.
+          type: string
+        language:
+          $ref: "#/components/schemas/Language"
+        instructor:
+          description: The instructor's full name.
+          type: string
+        student:
+          description: The student's full name when the course has exactly one (a one-to-one course).
+          type: string
+          nullable: true
+        online:
+          type: boolean
+
     CourseWithInstructor:
       allOf:
         - $ref: "#/components/schemas/Course"
@@ -2568,6 +2600,83 @@ paths:
 
         "500":
           description: "Server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+
+  /rooms/schedule:
+    get:
+      summary: One day's room schedule
+      description: >
+        The rooms, in order, and the sessions booked into them that start on the date
+        (a day in the school's time zone). unassigned lists the day's sessions at the
+        school, or online and taught from it, that have no room yet (saved before rooms
+        existed).
+      security:
+        - bearerAuth: [admin, instructor]
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day, e.g. 2026-12-07.
+          schema:
+            type: string
+            format: date
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+      responses:
+        "200":
+          description: The day's schedule
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [date, rooms, sessions, unassigned]
+                    properties:
+                      date:
+                        type: string
+                        format: date
+                      rooms:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Room"
+                      sessions:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ScheduledSession"
+                      unassigned:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ScheduledSession"
+
+        "400":
+          description: Invalid date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires admin or instructor role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
           content:
             application/json:
               schema:

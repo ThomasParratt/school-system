@@ -21,3 +21,8 @@ export function updateRoom(
 export function deleteRoom(token: string | null, roomId: number): Promise<ApiResponse<"/rooms/{id}", "delete">> {
     return apiFetch(`/rooms/${roomId}`, { method: "DELETE", token });
 }
+
+/** One day's rooms and the sessions booked into them. `date` is YYYY-MM-DD. */
+export function getRoomSchedule(token: string | null, date: string): Promise<ApiResponse<"/rooms/schedule", "get">> {
+    return apiFetch(`/rooms/schedule?date=${encodeURIComponent(date)}`, { token });
+}

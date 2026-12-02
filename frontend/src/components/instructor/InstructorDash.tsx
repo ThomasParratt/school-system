@@ -6,6 +6,9 @@ import MyCourses from "./MyCourses";
 import MyCalendar from "./MyCalendar";
 import MyLessons from "./MyLessons";
 import MyStudents from "./MyStudents";
+import RoomSchedule from "../rooms/RoomSchedule";
+import { ROOM_SCHEDULE_PANEL } from "../rooms/roomSchedulePanel";
+import { useInstructorTab } from "./instructorTabs";
 
 export default function InstructorDash() {
   const { token } = useAuth();
@@ -41,6 +44,19 @@ export default function InstructorDash() {
 
   void loadData();
 }, [token]);
+
+  // The tabs themselves are in the page header (InstructorTabs).
+  const [tab] = useInstructorTab();
+
+  if (tab === "rooms") {
+    return (
+      <div className="flex flex-1 min-h-0 pt-4 print:block print:pt-0">
+        <div className={ROOM_SCHEDULE_PANEL}>
+          <RoomSchedule token={token} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-1 min-h-0 gap-4 pt-4">

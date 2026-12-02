@@ -2740,6 +2740,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rooms/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One day's room schedule
+         * @description The rooms, in order, and the sessions booked into them that start on the date (a day in the school's time zone). unassigned lists the day's sessions at the school, or online and taught from it, that have no room yet (saved before rooms existed).
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The day, e.g. 2026-12-07. */
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The day's schedule */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: date */
+                                date: string;
+                                rooms: components["schemas"]["Room"][];
+                                sessions: components["schemas"]["ScheduledSession"][];
+                                unassigned: components["schemas"]["ScheduledSession"][];
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid date */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires admin or instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rooms/{id}": {
         parameters: {
             query?: never;
@@ -3059,6 +3145,23 @@ export interface components {
         RoomFields: {
             name?: components["schemas"]["NonEmptyString"];
             sortOrder?: number;
+        };
+        /** @description A session on the room schedule. */
+        ScheduledSession: {
+            id: number;
+            roomId: number | null;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description The course's title. */
+            course: string;
+            language: components["schemas"]["Language"];
+            /** @description The instructor's full name. */
+            instructor: string;
+            /** @description The student's full name when the course has exactly one (a one-to-one course). */
+            student: string | null;
+            online: boolean;
         };
         CourseWithInstructor: components["schemas"]["Course"] & {
             instructor: {

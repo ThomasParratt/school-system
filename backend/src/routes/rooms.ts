@@ -2,7 +2,9 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
-import { ROOM_ORDER } from "../lib/order.js";
+import { ROOM_ORDER, SESSION_ORDER } from "../lib/order.js";
+import { schoolDate } from "../lib/schoolTime.js";
+import type { Prisma } from "@prisma/client";
 
 const router = Router();
 
@@ -16,6 +18,89 @@ router.get("/", requireAuth, requireRole("admin", "instructor"), async (_req, re
   } catch (err) {
     console.error(err);
     return errorResponse(res, 500, "Failed to fetch rooms", "FETCH_ROOMS_ERROR");
+  }
+});
+
+const SCHEDULE_SESSION_SELECT = {
+  id: true,
+  roomId: true,
+  startsAt: true,
+  endsAt: true,
+  location: { select: { online: true } },
+  course: {
+    select: {
+      title: true,
+      language: true,
+      instructor: { select: { firstName: true, secondName: true } },
+      // Two at most: a course with exactly one student is one-to-one.
+      enrollments: { take: 2, orderBy: { id: "asc" }, select: { user: { select: { firstName: true, secondName: true } } } },
+    },
+  },
+} satisfies Prisma.ClassSessionSelect;
+
+type ScheduleRow = Prisma.ClassSessionGetPayload<{ select: typeof SCHEDULE_SESSION_SELECT }>;
+
+function toScheduleSession(row: ScheduleRow) {
+  const { course } = row;
+  const only = course.enrollments.length === 1 ? course.enrollments[0]!.user : null;
+  return {
+    id: row.id,
+    roomId: row.roomId,
+    startsAt: row.startsAt,
+    endsAt: row.endsAt,
+    course: course.title,
+    language: course.language,
+    instructor: `${course.instructor.firstName} ${course.instructor.secondName}`,
+    student: only ? `${only.firstName} ${only.secondName}` : null,
+    online: row.location.online,
+  };
+}
+
+// Sessions that belong in a room: at the school, or online and taught from it.
+const AT_SCHOOL: Prisma.ClassSessionWhereInput = {
+  OR: [
+    { location: { isSchool: true } },
+    { location: { online: true, OR: [{ teachFromId: null }, { teachFrom: { isSchool: true } }] } },
+  ],
+};
+
+// GET /rooms/schedule?date=YYYY-MM-DD
+router.get("/schedule", requireAuth, requireRole("admin", "instructor"), async (req, res) => {
+  try {
+    const date = String(req.query.date);
+    // The spec checks the shape; this catches a day that doesn't exist, e.g. 2026-02-30.
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      return errorResponse(res, 400, "date must be a real day, e.g. 2026-12-07");
+    }
+    const day = schoolDate(date);
+    const onDay = { startsAt: { gte: day.start, lt: day.end } };
+
+    const [rooms, booked, unassigned] = await Promise.all([
+      prisma.room.findMany({ orderBy: ROOM_ORDER, select: ROOM_SELECT }),
+      prisma.classSession.findMany({
+        where: { ...onDay, roomId: { not: null } },
+        orderBy: SESSION_ORDER,
+        select: SCHEDULE_SESSION_SELECT,
+      }),
+      prisma.classSession.findMany({
+        where: { ...onDay, roomId: null, ...AT_SCHOOL },
+        orderBy: SESSION_ORDER,
+        select: SCHEDULE_SESSION_SELECT,
+      }),
+    ]);
+
+    return res.status(200).json({
+      data: {
+        date,
+        rooms,
+        sessions: booked.map(toScheduleSession),
+        unassigned: unassigned.map(toScheduleSession),
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    return errorResponse(res, 500, "Failed to fetch the room schedule", "FETCH_ROOM_SCHEDULE_ERROR");
   }
 });
 

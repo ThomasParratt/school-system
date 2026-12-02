@@ -4,6 +4,7 @@ import { useAuth } from "../context/useAuth.ts";
 import AdminDash from "./admin/AdminDash.tsx";
 import AdminTabs from "./admin/AdminTabs.tsx";
 import InstructorDash from "./instructor/InstructorDash.tsx";
+import InstructorTabs from "./instructor/InstructorTabs.tsx";
 import StudentDash from "./student/StudentDash.tsx";
 import ChangePassword from "./ChangePassword.tsx";
 import Logo from "./Logo.tsx";
@@ -51,7 +52,7 @@ function Login() {
     // Signed in, the page is exactly one screen tall and the dashboard fills what the
     // header leaves, so the lists and the calendar scroll inside their own panels.
     return (
-        <div className={`font-sans ${user ? "p-4 h-screen flex flex-col" : "p-8 min-h-screen flex items-center justify-center"}`}>
+        <div className={`font-sans ${user ? "p-4 h-screen flex flex-col print:h-auto print:p-0" : "p-8 min-h-screen flex items-center justify-center"}`}>
             {!user ? (
                 <div className="w-full max-w-md bg-white p-6 rounded-lg border border-gray-300">
                     <h1 className="mb-6 text-center">
@@ -101,7 +102,7 @@ function Login() {
                 </div>
             ) : (
                 <div className="text-center flex flex-col flex-1 min-h-0">
-                    <header className="bg-white rounded-xl">
+                    <header className="bg-white rounded-xl print:hidden">
                         <div className="max-w-8xl mx-auto px-6 py-2 flex items-center justify-between">
                             {/* Left side */}
                             <h1>
@@ -109,6 +110,7 @@ function Login() {
                             </h1>
 
                             {user.role === "admin" && !user.mustChangePassword && <AdminTabs />}
+                            {user.role === "instructor" && !user.mustChangePassword && <InstructorTabs />}
 
                             {/* Right side */}
                             <div className="flex items-center gap-4">

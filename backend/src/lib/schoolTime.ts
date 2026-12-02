@@ -29,12 +29,16 @@ function midnight(day: string): Date {
   return new Date(utcMidnight.getTime() - offsetMs(utcMidnight));
 }
 
-/** The school-time day an instant falls on: [start, end). */
-export function schoolDay(date: Date): { start: Date; end: Date } {
-  const day = localDate(date);
+/** A school-time date (YYYY-MM-DD) as instants: [start, end). */
+export function schoolDate(day: string): { start: Date; end: Date } {
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return { start: midnight(day), end: midnight(next.toISOString().slice(0, 10)) };
+}
+
+/** The school-time day an instant falls on: [start, end). */
+export function schoolDay(date: Date): { start: Date; end: Date } {
+  return schoolDate(localDate(date));
 }
 
 /** e.g. "12:45". */
