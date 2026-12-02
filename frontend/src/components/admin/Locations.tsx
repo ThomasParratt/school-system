@@ -171,15 +171,24 @@ export default function Locations({ token }: { token: string | null }) {
                     </p>
                 ) : (
                     <>
-                        <p className="flex justify-between items-center mb-2">
-                            <strong>Address</strong>
-                            <input
-                                value={form.address}
-                                onChange={(e) => setForm(prev => ({ ...prev, address: e.target.value }))}
-                                placeholder="Street, city"
-                                className={FIELD}
-                            />
-                        </p>
+                        <div className="mb-2">
+                            <p className="flex justify-between items-center">
+                                <label htmlFor="location-address" className="font-bold">Address</label>
+                                <input
+                                    id="location-address"
+                                    value={form.address}
+                                    onChange={(e) => setForm(prev => ({ ...prev, address: e.target.value }))}
+                                    placeholder="Kansakoulukatu 3, Helsinki"
+                                    aria-describedby="location-address-help"
+                                    className={FIELD}
+                                />
+                            </p>
+                            {/* What the backend's lookup accepts: see matchesTypedAddress in backend/src/lib/travel.ts. */}
+                            <p id="location-address-help" className="ml-auto mt-1 w-64 text-xs text-gray-600">
+                                Street name in Finnish, then the house number. Add the city if it isn&apos;t the
+                                school&apos;s; the postcode isn&apos;t needed. Leave empty if there&apos;s no address.
+                            </p>
+                        </div>
                         <p className="flex justify-between items-center mb-2">
                             <strong>The school</strong>
                             <span className="w-64">
