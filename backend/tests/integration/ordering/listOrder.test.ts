@@ -5,6 +5,7 @@ import { createCourse } from "../factories/courseFactory.js";
 import { createSession } from "../factories/sessionFactory.js";
 import { createUser } from "../factories/userFactory.js";
 import { createLocation } from "../factories/locationFactory.js";
+import { createRoom } from "../factories/roomFactory.js";
 import { loginAsAdmin } from "../helpers/auth.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
@@ -138,5 +139,21 @@ describe("list order", () => {
 
     const response = await request(app).get("/locations").set("Authorization", `Bearer ${token}`);
     expect(response.body.data.map((l: { id: number }) => l.id)).toEqual([campus.id, north.id, online.id]);
+  });
+
+  it("lists rooms by sort order then name, also after one is edited", async () => {
+    const token = await loginAsAdmin();
+    const write = await createRoom({ name: "WRITE 2", sortOrder: 2 });
+    const speak = await createRoom({ name: "SPEAK 5", sortOrder: 1 });
+    const learn = await createRoom({ name: "LEARN 2", sortOrder: 1 });
+
+    const edited = await request(app)
+      .patch(`/rooms/${speak.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "SPEAK 5" });
+    expect(edited.status).toBe(200);
+
+    const response = await request(app).get("/rooms").set("Authorization", `Bearer ${token}`);
+    expect(response.body.data.map((r: { id: number }) => r.id)).toEqual([learn.id, speak.id, write.id]);
   });
 });

@@ -4,6 +4,7 @@ export async function cleanupTestData() {
   await prisma.enrollment.deleteMany();
   await prisma.classSession.deleteMany();
   await prisma.location.deleteMany();
+  await prisma.room.deleteMany();
   await prisma.course.deleteMany();
   await prisma.user.deleteMany();
 }

@@ -21,6 +21,7 @@ export type UserListItem = Schemas["UserListItem"];
 export type CourseWithInstructor = Schemas["CourseWithInstructor"];
 export type Session = Schemas["ClassSession"];
 export type Location = Schemas["Location"];
+export type Room = Schemas["Room"];
 export type Enrollment = Schemas["Enrollment"];
 export type PageMeta = Schemas["PageMeta"];
 
@@ -64,6 +65,8 @@ export type UpdateSessionBody = ApiRequest<"/sessions/{id}", "patch">;
 export type UpdateMySessionBody = ApiRequest<"/users/me/sessions/{id}", "patch">;
 export type CreateLocationBody = ApiRequest<"/locations", "post">;
 export type UpdateLocationBody = ApiRequest<"/locations/{id}", "patch">;
+export type CreateRoomBody = ApiRequest<"/rooms", "post">;
+export type UpdateRoomBody = ApiRequest<"/rooms/{id}", "patch">;
 
 /**
  * An error body. Looser than the spec's Error schema on purpose: a failed request

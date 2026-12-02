@@ -121,3 +121,16 @@ model Enrollment {
 	@@unique([userId, courseId])
 	@@map("enrollments")
 }
+
+// The school's rooms. Sessions at the school, and online sessions taught from it,
+// are booked into one.
+model Room {
+	id        Int      @id @default(autoincrement())
+	name      String   @unique
+	// The room schedule's columns go by sortOrder, then name.
+	sortOrder Int      @default(0) @map("sort_order")
+	createdAt DateTime @default(now()) @map("created_at")
+	updatedAt DateTime @updatedAt @map("updated_at")
+
+	@@map("rooms")
+}

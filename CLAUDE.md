@@ -46,7 +46,7 @@ Root: `npm run typecheck` (both apps), `npm test` (backend tests).
 `frontend/src/api/schema.d.ts` is generated (`npm run gen:api`). Don't edit it by hand. After any `openapi.yaml` change, regenerate it and commit it, or CI fails. `frontend/src/types.ts` derives the app's types from it (`ApiResponse<"/courses", "get">`, `ApiRequest<...>`).
 
 ### List ordering
-Every list endpoint must use an explicit order from `src/lib/order.ts` (`USER_ORDER`, `COURSE_ORDER`, `SESSION_ORDER`, `LOCATION_ORDER`), or `byName`/`byStart` when combining rows in code. `tests/integration/ordering/listOrder.test.ts` covers this.
+Every list endpoint must use an explicit order from `src/lib/order.ts` (`USER_ORDER`, `COURSE_ORDER`, `SESSION_ORDER`, `LOCATION_ORDER`, `ROOM_ORDER`), or `byName`/`byStart` when combining rows in code. `tests/integration/ordering/listOrder.test.ts` covers this.
 
 ### Locations and the schedule check
 Sessions have a `locationId` (a `Location` row that admins manage on the Locations tab). The API also answers `location`, the location's name, for display. A session's `endsAt` defaults to 45 minutes (one lesson) after `startsAt`.

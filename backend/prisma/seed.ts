@@ -251,6 +251,12 @@ async function main() {
     create: { name: "Online", online: true },
   });
 
+  // The school's rooms, in the order the room schedule shows them.
+  const rooms = ["LEARN 2", "SPEAK 5", "THINK 6", "TRAIN 2", "WRITE 2"];
+  for (const [index, name] of rooms.entries()) {
+    await prisma.room.upsert({ where: { name }, update: {}, create: { name, sortOrder: index + 1 } });
+  }
+
   console.log("Seed complete");
 }
 

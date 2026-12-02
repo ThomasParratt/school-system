@@ -3,6 +3,7 @@ import Students from "./Students";
 import Courses from "./Courses";
 import Calendar from "./Calendar";
 import Locations from "./Locations";
+import Rooms from "./Rooms";
 import { useAuth } from "../../context/useAuth";
 import { getAllUsers } from "../../services/userService";
 import { getAllCourses } from "../../services/courseService";
@@ -95,8 +96,10 @@ export default function AdminDash() {
       )}
 
       {tab === "locations" && (
-        <div className={fullPanel}>
-          <Locations token={token} />
+        // Both lists at full height, with the panel scrolling as a whole.
+        <div className={`${fullPanel} gap-8 overflow-y-auto`}>
+          <div className="shrink-0"><Locations token={token} /></div>
+          <div className="shrink-0"><Rooms token={token} /></div>
         </div>
       )}
 
