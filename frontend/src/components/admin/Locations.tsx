@@ -23,10 +23,14 @@ function toBody(form: LocationForm): CreateLocationBody & UpdateLocationBody {
     return { name: form.name.trim(), address: form.address.trim() || null };
 }
 
-/** What a row says about travel-time checks for the location. */
-function travelStatus(location: Location): string {
-    if (location.latitude !== null) return "Checked";
-    return location.address ? "Address not looked up yet" : "Not checked: no address";
+/**
+ * Whether the location's address has been found on the map, which travel times to and
+ * from it need. "Not looked up yet": Digitransit couldn't be reached when it was saved;
+ * it is tried again when a session needs it.
+ */
+function mapPosition(location: Location): string {
+    if (location.latitude !== null) return "Found";
+    return location.address ? "Not looked up yet" : "No address";
 }
 
 export default function Locations({ token }: { token: string | null }) {
@@ -107,7 +111,7 @@ export default function Locations({ token }: { token: string | null }) {
                     )}
                     columns={[
                         { header: "Address", render: (location) => location.address ?? "—", width: "w-64" },
-                        { header: "Travel times", render: (location) => travelStatus(location), width: "w-52" },
+                        { header: "Map position", render: (location) => mapPosition(location), width: "w-40" },
                     ]}
                     onEdit={(location) => {
                         setForm(toForm(location));
