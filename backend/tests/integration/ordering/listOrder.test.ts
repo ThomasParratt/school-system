@@ -4,6 +4,7 @@ import app from "../../../src/app.js";
 import { createCourse } from "../factories/courseFactory.js";
 import { createSession } from "../factories/sessionFactory.js";
 import { createUser } from "../factories/userFactory.js";
+import { createLocation } from "../factories/locationFactory.js";
 import { loginAsAdmin } from "../helpers/auth.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
@@ -113,7 +114,7 @@ describe("list order", () => {
     const edited = await request(app)
       .patch(`/sessions/${earlier.id}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ location: "Room 2" });
+      .send({ content: "edited" });
     expect(edited.status).toBe(200);
 
     for (const path of ["/sessions", `/courses/${course.id}/sessions`]) {
@@ -121,5 +122,21 @@ describe("list order", () => {
       const listed = response.body.data.map((s: { id: number }) => s.id);
       expect(listed).toEqual([earlier.id, later.id]);
     }
+  });
+
+  it("lists locations by name, also after one is edited", async () => {
+    const token = await loginAsAdmin();
+    const north = await createLocation({ name: "North Site" });
+    const campus = await createLocation({ name: "Main Campus" });
+    const online = await createLocation({ name: "Online", online: true });
+
+    const edited = await request(app)
+      .patch(`/locations/${campus.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "Campus" });
+    expect(edited.status).toBe(200);
+
+    const response = await request(app).get("/locations").set("Authorization", `Bearer ${token}`);
+    expect(response.body.data.map((l: { id: number }) => l.id)).toEqual([campus.id, north.id, online.id]);
   });
 });

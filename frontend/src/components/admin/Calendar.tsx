@@ -3,7 +3,6 @@ import FullCalendar from "@fullcalendar/react";
 import type {
   DateSelectArg,
   DatesSetArg,
-  EventAddArg,
   EventClickArg,
   EventDropArg,
   EventInput
@@ -16,6 +15,9 @@ import type { Course, Session } from "../../types";
 import CrudModal from "./CrudModal";
 import { locationError, sessionTimesError, toSessionUpdate } from "../../lib/validation";
 import { errorMessage, showError } from "../../lib/errors";
+import { saveWithScheduleCheck } from "../../lib/scheduleSave";
+import { useLocations } from "../../hooks/useLocations";
+import LocationSelect from "../LocationSelect";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "startsAt" | "endsAt"> & { title?: string };
 
@@ -24,10 +26,30 @@ type CalendarProps = {
   courses: Course[];
 };
 
-const EMPTY_SESSION : Partial<Session> = {
-    location: "",
-    startsAt: ""
+/** A session is one 45-minute lesson, or two back to back. */
+const LESSON_MINUTES = 45;
+const LENGTHS = [
+  { minutes: LESSON_MINUTES, label: "45 min (one lesson)" },
+  { minutes: 2 * LESSON_MINUTES, label: "90 min (double lesson)" },
+];
+
+type AddForm = {
+  locationId?: number;
+  /** A datetime-local value, in the browser's time zone. */
+  startsAt: string;
+  minutes: number;
+};
+
+const EMPTY_ADD_FORM: AddForm = { startsAt: "", minutes: LESSON_MINUTES };
+
+/** A date as a datetime-local input value (local time, to the minute). */
+function toLocalInput(date: Date): string {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60 * 1000);
+  return local.toISOString().slice(0, 16);
 }
+
+/** The body flag that saves despite a schedule conflict, once the admin has agreed. */
+const override = (ignoreConflicts: boolean) => (ignoreConflicts ? { ignoreConflicts: true } : {});
 
 export default function Calendar({ token, courses }: CalendarProps) {
   const [events, setEvents] = useState<EventInput[]>([]);
@@ -36,7 +58,8 @@ export default function Calendar({ token, courses }: CalendarProps) {
   const [clickedEventId, setClickedEventId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<Partial<Session>>({});
   const [add, setAdd] = useState(false);
-  const [addForm, setAddForm] = useState<Partial<Session>>({});
+  const [addForm, setAddForm] = useState<AddForm>(EMPTY_ADD_FORM);
+  const { locations } = useLocations(token);
 
   const calendarRef = useRef<FullCalendar | null>(null);
 
@@ -51,18 +74,19 @@ export default function Calendar({ token, courses }: CalendarProps) {
 
   async function handleUpdateSession(sessionId: number) {
       if (!token || !editForm) return;
-      const problem = locationError(editForm.location);
+      const problem = locationError(editForm.locationId);
       if (problem) {
           alert(problem);
           return;
       }
 
-      try {
-          await adminUpdateSession(token, sessionId, toSessionUpdate(editForm));
-          setClickedSession(null);
-      } catch (err) {
-          showError(err);
-      }
+      const saved = await saveWithScheduleCheck(
+          ignore => adminUpdateSession(token, sessionId, { ...toSessionUpdate(editForm), ...override(ignore) }),
+          { canOverride: true }
+      );
+      if (!saved) return;
+      setClickedSession(null);
+      setEvents(await loadSessions());
   }
 
   async function handleAddSession() {
@@ -72,25 +96,26 @@ export default function Calendar({ token, courses }: CalendarProps) {
         return;
       }
 
-      const startsAt = new Date(addForm.startsAt ?? "");
-      const endsAt = new Date(startsAt.getTime() + 45 * 60 * 1000);
-      const problem = locationError(addForm.location) ?? sessionTimesError(startsAt, endsAt);
+      const startsAt = new Date(addForm.startsAt);
+      const endsAt = new Date(startsAt.getTime() + addForm.minutes * 60 * 1000);
+      const problem = locationError(addForm.locationId) ?? sessionTimesError(startsAt, endsAt);
       if (problem) {
         alert(problem);
         return;
       }
 
-      try {
-          await addCourseSession(token, Number(selectedCourseId), {
-            location: addForm.location!.trim(),
+      const saved = await saveWithScheduleCheck(
+          ignore => addCourseSession(token, Number(selectedCourseId), {
+            locationId: addForm.locationId!,
             startsAt: startsAt.toISOString(),
-            endsAt: endsAt.toISOString()
-          });
-          setAdd(false);
-          setEvents(await loadSessions());
-      } catch (err) {
-          showError(err);
-      }
+            endsAt: endsAt.toISOString(),
+            ...override(ignore),
+          }),
+          { canOverride: true }
+      );
+      if (!saved) return;
+      setAdd(false);
+      setEvents(await loadSessions());
   }
 
   const handleOpenAddModal = () => {
@@ -99,10 +124,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
           return;
       }
 
-      setAddForm({
-          location: EMPTY_SESSION.location,
-          startsAt: EMPTY_SESSION.startsAt,
-      });
+      setAddForm(EMPTY_ADD_FORM);
       setAdd(true);
   };
 
@@ -157,66 +179,23 @@ export default function Calendar({ token, courses }: CalendarProps) {
 
   /**
    * CREATE FLOW
-   * select → addEvent → eventAdd → backend sync
+   * Selecting a time range opens the add form at that time. A selection of 90 minutes
+   * or more is a double lesson.
    */
   const handleSelect = (info: DateSelectArg) => {
-    const courseId = Number(selectedCourseId);
+    info.view.calendar.unselect();
 
-    if (courseId === 0) {
+    if (Number(selectedCourseId) === 0) {
       alert("Cannot add session. Choose a course from the drop down menu.");
       return;
     }
-    const title = getCourseTitle(courseId);
-    if (!title) return;
 
-    const location = prompt("Please enter session location:");
-    if (location === null) return; // cancelled
-    const problem = locationError(location);
-    if (problem) {
-      alert(problem);
-      return;
-    }
-
-    const end = new Date(info.start.getTime() + 45 * 60 * 1000);
-
-    info.view.calendar.addEvent({
-      title,
-      start: info.start,
-      end,
-      color: languageColour(getCourse(courseId)?.language),
-      extendedProps: {
-        location: location.trim(),
-        courseId,
-      },
+    const selectedMinutes = (info.end.getTime() - info.start.getTime()) / (60 * 1000);
+    setAddForm({
+      startsAt: toLocalInput(info.start),
+      minutes: selectedMinutes >= 2 * LESSON_MINUTES ? 2 * LESSON_MINUTES : LESSON_MINUTES,
     });
-
-    info.view.calendar.unselect();
-  };
-
-  const handleEventAdd = async (info: EventAddArg) => {
-    const event = info.event;
-    const courseId = event.extendedProps.courseId;
-
-    if (!event.start || !event.end) {
-      info.revert();
-      return;
-    }
-
-    try {
-      const created = await addCourseSession(token, courseId, {
-        location: event.extendedProps.location,
-        startsAt: event.start.toISOString(),
-        endsAt: event.end.toISOString(),
-      });
-
-      // reconcile backend ID with UI event
-      event.setProp("id", String(created.data.id));
-    } catch (err) {
-      showError(err);
-
-      // rollback UI event if backend fails
-      info.revert();
-    }
+    setAdd(true);
   };
 
   /**
@@ -237,7 +216,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       setClickedSession(session.data);
       setClickedEventId(Number(event.id));
       setEditForm({
-          location: session.data.location,
+          locationId: session.data.locationId,
           content: session.data.content ?? "",
           homework: session.data.homework ?? ""
       });
@@ -275,15 +254,16 @@ export default function Calendar({ token, courses }: CalendarProps) {
       return;
     }
 
-    try {
-      await adminUpdateSession(token, Number(event.id), {
+    // Undo the move if it wasn't saved: an error, or a conflict the admin didn't override.
+    const saved = await saveWithScheduleCheck(
+      ignore => adminUpdateSession(token, Number(event.id), {
         startsAt: event.start!.toISOString(),
         endsAt: event.end?.toISOString(),
-      });
-    } catch (err) {
-      showError(err);
-      info.revert(); // IMPORTANT: rollback UI change
-    }
+        ...override(ignore),
+      }),
+      { canOverride: true }
+    );
+    if (!saved) info.revert();
   }
 
   const handleEventResize = async (info: EventResizeDoneArg) => {
@@ -297,15 +277,16 @@ export default function Calendar({ token, courses }: CalendarProps) {
       return;
     }
 
-    try {
-      await adminUpdateSession(token, Number(event.id), {
+    // Undo the move if it wasn't saved: an error, or a conflict the admin didn't override.
+    const saved = await saveWithScheduleCheck(
+      ignore => adminUpdateSession(token, Number(event.id), {
         startsAt: event.start!.toISOString(),
         endsAt: event.end?.toISOString(),
-      });
-    } catch (err) {
-      showError(err);
-      info.revert();
-    }
+        ...override(ignore),
+      }),
+      { canOverride: true }
+    );
+    if (!saved) info.revert();
   }
 
   return (
@@ -351,7 +332,6 @@ export default function Calendar({ token, courses }: CalendarProps) {
           events={events}
           datesSet={handleDatesSet}
           select={handleSelect}
-          eventAdd={handleEventAdd}
           eventClick={handleEventClick}
           eventDrop={handleEventDrop}
           eventResize={handleEventResize}
@@ -363,17 +343,15 @@ export default function Calendar({ token, courses }: CalendarProps) {
                 handleAddSession()
             }
         >
+            <h2 className="text-lg font-bold mb-4">
+                {getCourseTitle(Number(selectedCourseId))}
+            </h2>
             <p className="flex justify-between items-center mb-2">
                 <strong>Location</strong>
-                <input
-                    value={addForm.location || ""}
-                    onChange={(e) =>
-                        setAddForm(prev => ({
-                            ...prev!,
-                            location: e.target.value
-                        }))
-                    }
-                    className="border border-gray-200 rounded p-1 w-64"
+                <LocationSelect
+                    locations={locations}
+                    value={addForm.locationId}
+                    onChange={(locationId) => setAddForm(prev => ({ ...prev, locationId }))}
                 />
             </p>
             <p className="flex justify-between items-center mb-2">
@@ -381,15 +359,27 @@ export default function Calendar({ token, courses }: CalendarProps) {
 
                 <input
                     type="datetime-local"
-                    value={addForm.startsAt || ""}
+                    value={addForm.startsAt}
                     onChange={(e) =>
                         setAddForm(prev => ({
-                            ...prev!,
+                            ...prev,
                             startsAt: e.target.value
                         }))
                     }
                     className="border border-gray-200 rounded p-1 w-64"
                 />
+            </p>
+            <p className="flex justify-between items-center mb-2">
+                <strong>Length</strong>
+                <select
+                    value={addForm.minutes}
+                    onChange={(e) => setAddForm(prev => ({ ...prev, minutes: Number(e.target.value) }))}
+                    className="border border-gray-200 rounded p-1 w-64"
+                >
+                    {LENGTHS.map(length => (
+                        <option key={length.minutes} value={length.minutes}>{length.label}</option>
+                    ))}
+                </select>
             </p>
         </CrudModal>)}
         <CrudModal
@@ -404,15 +394,10 @@ export default function Calendar({ token, courses }: CalendarProps) {
             </h2>
             <p className="flex justify-between items-center mb-2">
                 <strong>Location</strong>
-                <input
-                    value={editForm.location || ""}
-                    onChange={(e) =>
-                        setEditForm(prev => ({
-                            ...prev!,
-                            location: e.target.value
-                        }))
-                    }
-                    className="border border-gray-200 rounded p-1 w-64"
+                <LocationSelect
+                    locations={locations}
+                    value={editForm.locationId}
+                    onChange={(locationId) => setEditForm(prev => ({ ...prev, locationId }))}
                 />
             </p>
             <p className="flex justify-between items-center mb-2">

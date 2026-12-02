@@ -5,6 +5,7 @@ import { useListQuery } from "../../hooks/useListQuery";
 import type { CourseListItem, CourseEnrollment, CourseForm, CourseListQuery, CoursesProps, CreateCourseBody, Language, Level, UpdateCourseBody } from "../../types";
 import { courseFormError, isLanguage, isLevel, LANGUAGES, LEVELS } from "../../lib/validation";
 import { showError } from "../../lib/errors";
+import { saveWithScheduleCheck } from "../../lib/scheduleSave";
 import CrudList from "./CrudList";
 import { ListHeader, Pager } from "./ListControls";
 import CrudModal from "./CrudModal";
@@ -41,7 +42,6 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
         selectedItem: selectedCourse,
         setSelectedItem: setSelectedCourse,
         addItem,
-        updateItem,
         deleteItem,
         refresh
     } = useCrud<CourseListItem, CreateCourseBody, UpdateCourseBody, CourseListQuery>({
@@ -97,14 +97,20 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
         }
         const { title, language, level, material, instructorId } = editForm;
 
-        try {
-            // Enrollments are saved through their own endpoints, not with the course.
-            await updateItem(courseId, { title: title!.trim(), language, level, material, instructorId });
-            await refreshCourses();
-            setSelectedCourse(null);
-        } catch (err) {
-            showError(err);
-        }
+        // Enrollments are saved through their own endpoints, not with the course. A new
+        // instructor is checked against the course's sessions; called directly rather
+        // than through useCrud, to see a conflict and the answer's warnings.
+        const saved = await saveWithScheduleCheck(
+            ignore => updateCourse(token, courseId, {
+                title: title!.trim(), language, level, material, instructorId,
+                ...(ignore && { ignoreConflicts: true }),
+            }),
+            { canOverride: true }
+        );
+        if (!saved) return;
+        await refresh();
+        await refreshCourses();
+        setSelectedCourse(null);
     }
 
     /** Enrolls the student and reports whether it worked, so the caller only shows saved enrollments. */

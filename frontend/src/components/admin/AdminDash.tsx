@@ -2,6 +2,7 @@ import Instructors from "./Instructors";
 import Students from "./Students";
 import Courses from "./Courses";
 import Calendar from "./Calendar";
+import Locations from "./Locations";
 import { useAuth } from "../../context/useAuth";
 import { getAllUsers } from "../../services/userService";
 import { getAllCourses } from "../../services/courseService";
@@ -90,6 +91,12 @@ export default function AdminDash() {
       {tab === "students" && (
         <div className={fullPanel}>
           <Students token={token} courses={courses} refreshUsers={fetchUsers} />
+        </div>
+      )}
+
+      {tab === "locations" && (
+        <div className={fullPanel}>
+          <Locations token={token} />
         </div>
       )}
 

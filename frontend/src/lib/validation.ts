@@ -1,4 +1,4 @@
-import type { CourseForm, Language, Level, Session, UpdateSessionBody, UserForm } from "../types";
+import type { CourseForm, Language, Level, LocationForm, Session, UpdateMySessionBody, UserForm } from "../types";
 
 // Form checks that mirror the rules in backend/openapi.yaml, so a form can say what is
 // wrong before sending a request the API would reject. The API still checks everything:
@@ -81,17 +81,23 @@ export function sessionTimesError(startsAt: Date, endsAt?: Date | null): string 
 }
 
 /** The first problem with a session's location, or null. */
-export function locationError(location: string | null | undefined): string | null {
-    return isBlank(location) ? "Please enter a location." : null;
+export function locationError(locationId: number | null | undefined): string | null {
+    return isPositiveId(locationId) ? null : "Please choose a location.";
+}
+
+/** The first problem with a location form, or null when it can be saved. */
+export function locationFormError(form: LocationForm): string | null {
+    if (isBlank(form.name)) return "Please enter a name.";
+    return null;
 }
 
 /**
  * The PATCH body for a session's edit form. Blank content or homework is sent as null,
  * which the API takes as "none": it rejects an empty string.
  */
-export function toSessionUpdate(form: Pick<Partial<Session>, "location" | "content" | "homework">): UpdateSessionBody {
+export function toSessionUpdate(form: Pick<Partial<Session>, "locationId" | "content" | "homework">): UpdateMySessionBody {
     return {
-        location: form.location?.trim(),
+        locationId: form.locationId,
         content: isBlank(form.content) ? null : form.content,
         homework: isBlank(form.homework) ? null : form.homework,
     };

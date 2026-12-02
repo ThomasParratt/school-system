@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
 import { SESSION_ORDER } from "../lib/order.js";
+import { SESSION_SELECT, toSession, updateSession } from "../lib/sessions.js";
 import { pageArgs, pageMeta, queryInt, queryString } from "../lib/pagination.js";
 import type { Prisma } from "@prisma/client";
 
@@ -28,7 +29,7 @@ router.get("/", requireAuth, requireRole("admin"), async (req, res) => {
       ...((from || to) && { startsAt: { ...(from && { gte: from }), ...(to && { lt: to }) } }),
       ...(q && {
         OR: [
-          { location: { contains: q, mode: "insensitive" } },
+          { location: { name: { contains: q, mode: "insensitive" } } },
           { content: { contains: q, mode: "insensitive" } },
           { homework: { contains: q, mode: "insensitive" } },
         ],
@@ -40,22 +41,13 @@ router.get("/", requireAuth, requireRole("admin"), async (req, res) => {
       orderBy: SESSION_ORDER,
       skip: page.skip,
       take: page.take,
-      select: {
-        id: true,
-        courseId: true,
-        location: true,
-        startsAt: true,
-        endsAt: true,
-        content: true,
-        homework: true,
-        createdAt: true,
-      },
+      select: SESSION_SELECT,
     });
     // One transaction, so the total counts the same rows the page was cut from.
     const [sessions, total] = await prisma.$transaction([findSessions, prisma.classSession.count({ where })]);
 
     return res.status(200).json({
-      data: sessions,
+      data: sessions.map(toSession),
       meta: pageMeta(page, total),
     });
   } catch (err) {
@@ -76,21 +68,12 @@ router.get("/:id", requireAuth, requireRole("admin"), async (req, res) => {
     
     const session = await prisma.classSession.findUnique({
       where: { id: sessionId },
-      select: {
-        id: true,
-        courseId: true,
-        location: true,
-        startsAt: true,
-        endsAt: true,
-        content: true,
-        homework: true,
-        createdAt: true,
-      },
+      select: SESSION_SELECT,
     });
 
     if (!session) return errorResponse(res, 404, "Session not found", "SESSION_NOT_FOUND");
     return res.status(200).json({
-      data: session,
+      data: toSession(session),
     });
   } catch (err) {
     console.error(err);
@@ -112,61 +95,9 @@ router.patch(
     try {
       const sessionId = Number(req.params.id);
 
-      const { location, startsAt, endsAt, content, homework } = req.body;
-
-      const updateData: {
-        location?: string;
-        startsAt?: string;
-        endsAt?: string | null;
-        content?: string;
-        homework?: string;
-      } = {};
-
-      if (location !== undefined) updateData.location = location;
-      if (startsAt !== undefined) updateData.startsAt = startsAt;
-      if (endsAt !== undefined) updateData.endsAt = endsAt;
-      if (content !== undefined) updateData.content = content;
-      if (homework !== undefined) updateData.homework = homework;
-
-      if (Object.keys(updateData).length === 0) {
-        return res.status(400).json({
-          error: {
-            message: "No valid fields provided",
-            code: "EMPTY_UPDATE",
-          },
-        });
-      }
-
-      const currentSession = await prisma.classSession.findUnique({
-        where: { id: sessionId },
-        select: { startsAt: true, endsAt: true },
-      });
-      if (!currentSession) return errorResponse(res, 404, "Session not found", "SESSION_NOT_FOUND");
-      const effectiveStarts = startsAt ?? currentSession.startsAt.toISOString();
-      const effectiveEnds = endsAt === undefined ? currentSession.endsAt?.toISOString() : endsAt;
-      if (effectiveEnds !== undefined && effectiveEnds !== null &&
-          Date.parse(effectiveEnds) <= Date.parse(effectiveStarts)) {
-        return errorResponse(res, 400, "endsAt must be after startsAt");
-      }
-
-      const updatedSession = await prisma.classSession.update({
-        where: { id: sessionId },
-        data: updateData,
-        select: {
-          id: true,
-          courseId: true,
-          location: true,
-          startsAt: true,
-          endsAt: true,
-          content: true,
-          homework: true,
-          createdAt: true,
-        },
-      });
-
-      return res.status(200).json({
-        data: updatedSession,
-      });
+      const { locationId, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
+      const result = await updateSession(sessionId, null, { locationId, startsAt, endsAt, content, homework }, ignoreConflicts === true);
+      return res.status(result.status).json(result.body);
     } catch (err: unknown) {
       console.error(err);
 

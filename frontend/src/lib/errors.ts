@@ -17,12 +17,23 @@ const MESSAGES: Record<string, string> = {
     INSTRUCTOR_NOT_FOUND: "The chosen instructor no longer exists.",
     INVALID_ID: "That record could not be found.",
     EMPTY_UPDATE: "Change at least one field before saving.",
+    LOCATION_NOT_FOUND: "That location no longer exists. Reload the page.",
+    LOCATION_EXISTS: "A location with this name already exists.",
 };
+
+/** Codes whose API message is written for the user and says more than a fixed text could. */
+const SHOWN_AS_IS = new Set([
+    "INSTRUCTOR_DOUBLE_BOOKED",
+    "INSUFFICIENT_TRAVEL_TIME",
+    "LOCATION_IN_USE",
+    "ADDRESS_NOT_FOUND",
+]);
 
 /** A message for the user about a failed action. Unknown API errors keep their code, e.g. "… (FETCH_USERS_ERROR)". */
 export function errorMessage(err: unknown): string {
     if (err instanceof ApiError) {
         if (err.code && MESSAGES[err.code]) return MESSAGES[err.code];
+        if (err.code && SHOWN_AS_IS.has(err.code)) return err.message;
         if (err.isSessionExpired) return "Your session has expired. Please log in again.";
         if (err.status === 403) return "You don't have permission to do that.";
         return err.code ? `${err.message} (${err.code})` : err.message;

@@ -4,12 +4,15 @@ import { prisma } from "../../../src/lib/prisma.js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { loginAsAdmin, loginAsStudent } from "../helpers/auth.js";
 import { createSession } from "../factories/sessionFactory.js";
+import { createLocation } from "../factories/locationFactory.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
 describe("PATCH /sessions/:id", () => {
   let sessionId: number;
+  let room202: number;
 
   beforeEach(async () => {
+    room202 = (await createLocation({ name: "Room 202" })).id;
     const session = await createSession();
     sessionId = session.id;
   });
@@ -25,7 +28,7 @@ describe("PATCH /sessions/:id", () => {
     const response = await request(app)
       .patch(`/sessions/${sessionId}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ location: "Room 202" });
+      .send({ locationId: room202 });
 
     expect(response.status).toBe(200);
     expect(response.body.data.location).toBe("Room 202");
@@ -46,7 +49,7 @@ describe("PATCH /sessions/:id", () => {
     const response = await request(app)
       .patch(`/sessions/${sessionId}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ location: "Room 202" });
+      .send({ locationId: room202 });
 
     expect(response.status).toBe(403);
     expect(response).toSatisfyApiSpec();
@@ -72,7 +75,7 @@ describe("PATCH /sessions/:id", () => {
     const response = await request(app)
       .patch(`/sessions/${sessionId}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ location: "Room 202" });
+      .send({ locationId: room202 });
 
     expect(response.status).toBe(500);
     expect(response.body.error).toEqual({ message: expect.any(String), code: "UPDATE_SESSION_ERROR" });

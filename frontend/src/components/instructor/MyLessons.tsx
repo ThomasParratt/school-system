@@ -3,7 +3,9 @@ import edit from "../../../assets/edit.png";
 import type { CalendarProps, Course, Session } from "../../types";
 import CrudModal from "../admin/CrudModal";
 import { locationError, toSessionUpdate } from "../../lib/validation";
-import { showError } from "../../lib/errors";
+import { saveWithScheduleCheck } from "../../lib/scheduleSave";
+import { useLocations } from "../../hooks/useLocations";
+import LocationSelect from "../LocationSelect";
 import { updateSession } from "../../services/sessionService";
 import LessonList from "../LessonList";
 import ScrollArea from "../ScrollArea";
@@ -11,6 +13,7 @@ import ScrollArea from "../ScrollArea";
 export default function MyLessons({ token, courses, sessions, refreshSessions }: CalendarProps) {
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
     const [editForm, setEditForm] = useState<Partial<Session>>({});
+    const { locations } = useLocations(token);
 
     const getCourseTitle = (courseId?: number) =>
         courseId === undefined
@@ -19,19 +22,20 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
 
     async function handleUpdateSession(sessionId: number) {
         if (!token || !editForm) return;
-        const problem = locationError(editForm.location);
+        const problem = locationError(editForm.locationId);
         if (problem) {
             alert(problem);
             return;
         }
 
-        try {
-            await updateSession(token, sessionId, toSessionUpdate(editForm));
-            await refreshSessions();
-            setSelectedSession(null);
-        } catch (err) {
-            showError(err);
-        }
+        // Instructors can't override a schedule conflict; the API's message says why.
+        const saved = await saveWithScheduleCheck(
+            () => updateSession(token, sessionId, toSessionUpdate(editForm)),
+            { canOverride: false }
+        );
+        if (!saved) return;
+        await refreshSessions();
+        setSelectedSession(null);
     }
 
     return (
@@ -52,7 +56,7 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                                 onClick={() => {
                                     setSelectedSession(session);
                                     setEditForm({
-                                        location: session.location,
+                                        locationId: session.locationId,
                                         content: session.content ?? "",
                                         homework: session.homework ?? ""
                                     });
@@ -77,15 +81,10 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
                 </h2>
                 <p className="flex justify-between items-center mb-2">
                     <strong>Location</strong>
-                    <input
-                        value={editForm.location || ""}
-                        onChange={(e) =>
-                            setEditForm(prev => ({
-                                ...prev!,
-                                location: e.target.value
-                            }))
-                        }
-                        className="border border-gray-200 rounded p-1 w-64"
+                    <LocationSelect
+                        locations={locations}
+                        value={editForm.locationId}
+                        onChange={(locationId) => setEditForm(prev => ({ ...prev, locationId }))}
                     />
                 </p>
                 <p className="flex justify-between items-center mb-2">

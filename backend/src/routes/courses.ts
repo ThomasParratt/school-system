@@ -4,6 +4,8 @@ import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { Prisma, type Language, type Level } from "@prisma/client";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
 import { COURSE_ORDER, SESSION_ORDER } from "../lib/order.js";
+import { planSession, SESSION_SELECT, toSession } from "../lib/sessions.js";
+import { checkReassignment, checkSchedule } from "../lib/schedule.js";
 import { pageArgs, pageMeta, queryInt, queryString } from "../lib/pagination.js";
 
 const router = Router();
@@ -162,7 +164,7 @@ router.patch(
     try {
       const courseId = Number(req.params.id);
       
-      const { title, language, level, material, instructorId } = req.body;
+      const { title, language, level, material, instructorId, ignoreConflicts } = req.body;
 
       const updateData: Prisma.CourseUpdateInput = {};
 
@@ -197,6 +199,19 @@ router.patch(
         }
       }
 
+      // A new instructor must be able to teach the course's coming sessions, unless an
+      // admin who has seen the conflict saves anyway.
+      let warnings: string[] = [];
+      if (instructorId !== undefined && ignoreConflicts !== true) {
+        const current = await prisma.course.findUnique({ where: { id: courseId }, select: { instructorId: true } });
+        if (!current) return errorResponse(res, 404, "Course not found", "COURSE_NOT_FOUND");
+        if (current.instructorId !== instructorId) {
+          const check = await checkReassignment(courseId, instructorId);
+          if (check.conflict) return errorResponse(res, 409, check.conflict.message, check.conflict.code);
+          warnings = check.warnings;
+        }
+      }
+
       const updatedCourse = await prisma.course.update({
         where: { id: courseId },
         data: updateData,
@@ -214,6 +229,7 @@ router.patch(
 
       return res.status(200).json({
         data: updatedCourse,
+        ...(warnings.length > 0 && { warnings }),
       });
   } catch (err: unknown) {
       console.error(err);
@@ -274,20 +290,11 @@ router.get("/:id/sessions", requireAuth, async (req, res) => {
       const sessions = await prisma.classSession.findMany({
       where: { courseId: courseId },
       orderBy: SESSION_ORDER,
-      select: {
-        id: true,
-        courseId: true,
-        location: true,
-        startsAt: true,
-        endsAt: true,
-        content: true,
-        homework: true,
-        createdAt: true,
-      },
+      select: SESSION_SELECT,
     });
 
     return res.status(200).json({
-      data: sessions,
+      data: sessions.map(toSession),
     });
   } catch (err) {
     console.error(err);
@@ -310,12 +317,7 @@ router.post(
       const courseId = Number(req.params.id);
 
       // Shape and field types are checked against openapi.yaml before this runs.
-      const { location, startsAt, endsAt, content, homework } = req.body;
-
-      // A rule across two fields, which the spec cannot express.
-      if (endsAt !== undefined && endsAt !== null && Date.parse(endsAt) <= Date.parse(startsAt)) {
-        return errorResponse(res, 400, "endsAt must be after startsAt");
-      }
+      const { locationId, startsAt, endsAt, content, homework, ignoreConflicts } = req.body;
 
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -323,29 +325,34 @@ router.post(
       });
       if (!course) return errorResponse(res, 404, "Course not found", "COURSE_NOT_FOUND");
 
+      const planned = await planSession(courseId, { locationId, startsAt, endsAt }, null);
+      if ("error" in planned) {
+        return errorResponse(res, planned.error.status, planned.error.message, planned.error.code);
+      }
+
+      // An admin who has seen the conflict can save anyway.
+      let warnings: string[] = [];
+      if (ignoreConflicts !== true) {
+        const check = await checkSchedule(planned.placement);
+        if (check.conflict) return errorResponse(res, 409, check.conflict.message, check.conflict.code);
+        warnings = check.warnings;
+      }
+
       const session = await prisma.classSession.create({
         data: {
           courseId,
-          location,
-          startsAt,
-          endsAt: endsAt ?? null,
+          locationId: planned.placement.locationId,
+          startsAt: planned.placement.startsAt,
+          endsAt: planned.placement.endsAt,
           content: content ?? null,
           homework: homework ?? null,
         },
-        select: {
-          id: true,
-          courseId: true,
-          location: true,
-          startsAt: true,
-          endsAt: true,
-          content: true,
-          homework: true,
-          createdAt: true,
-        },
+        select: SESSION_SELECT,
       });
 
       return res.status(201).json({
-        data: session,
+        data: toSession(session),
+        ...(warnings.length > 0 && { warnings }),
       });
     } catch (err: unknown) {
       console.error(err);

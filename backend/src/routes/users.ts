@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
 import { byName, byStart, COURSE_ORDER, USER_ORDER } from "../lib/order.js";
+import { SESSION_SELECT, toSession, updateSession } from "../lib/sessions.js";
 import { pageArgs, pageMeta, queryString } from "../lib/pagination.js";
 import { authSession } from "../lib/auth.js";
 import type { Prisma, Role } from "@prisma/client";
@@ -308,21 +309,12 @@ router.get("/me/sessions", requireAuth, async (req, res) => {
         where: { instructorId: userId },
         select: {
           sessions: {
-            select: {
-              id: true,
-              courseId: true,
-              location: true,
-              startsAt: true,
-              endsAt: true,
-              content: true,
-              homework: true,
-              createdAt: true,
-            },
+            select: SESSION_SELECT,
           },
         },
       });
 
-      const sessions = taughtCoursesWithSessions.flatMap(c => c.sessions).sort(byStart);
+      const sessions = taughtCoursesWithSessions.flatMap(c => c.sessions).sort(byStart).map(toSession);
 
       return res.status(200).json({
         data: sessions,
@@ -337,16 +329,7 @@ router.get("/me/sessions", requireAuth, async (req, res) => {
             course: {
               select: {
                 sessions: {
-                  select: {
-                    id: true,
-                    courseId: true,
-                    location: true,
-                    startsAt: true,
-                    endsAt: true,
-                    content: true,
-                    homework: true,
-                    createdAt: true,
-                  },
+                  select: SESSION_SELECT,
                 },
               },
             },
@@ -355,7 +338,7 @@ router.get("/me/sessions", requireAuth, async (req, res) => {
       },
     });
 
-    const sessions = (user?.enrollments.flatMap(e => e.course.sessions) ?? []).sort(byStart);
+    const sessions = (user?.enrollments.flatMap(e => e.course.sessions) ?? []).sort(byStart).map(toSession);
 
     return res.status(200).json({
       data: sessions,
@@ -609,73 +592,10 @@ router.patch(
       
       const sessionId = Number(req.params.id);
 
-      const { location, startsAt, endsAt, content, homework } = req.body;
-
-      const updateData: {
-        location?: string;
-        startsAt?: string;
-        endsAt?: string | null;
-        content?: string;
-        homework?: string;
-      } = {};
-
-      if (location !== undefined) updateData.location = location;
-      if (startsAt !== undefined) updateData.startsAt = startsAt;
-      if (endsAt !== undefined) updateData.endsAt = endsAt;
-      if (content !== undefined) updateData.content = content;
-      if (homework !== undefined) updateData.homework = homework;
-
-      if (Object.keys(updateData).length === 0) {
-        return res.status(400).json({
-          error: {
-            message: "No valid fields provided",
-            code: "EMPTY_UPDATE",
-          },
-        });
-      }
-
-      const session = await prisma.classSession.findFirst({
-        where: {
-          id: sessionId,
-          course: {
-            instructorId: userId,
-          },
-        },
-      });
-
-      if (!session) {
-        return res.status(404).json({
-          error: {
-            message: "Session not found",
-            code: "SESSION_NOT_FOUND",
-          },
-        });
-      }
-      const effectiveStarts = startsAt ?? session.startsAt.toISOString();
-      const effectiveEnds = endsAt === undefined ? session.endsAt?.toISOString() : endsAt;
-      if (effectiveEnds !== undefined && effectiveEnds !== null &&
-          Date.parse(effectiveEnds) <= Date.parse(effectiveStarts)) {
-        return errorResponse(res, 400, "endsAt must be after startsAt");
-      }
-
-      const updatedSession = await prisma.classSession.update({
-        where: { id: sessionId },
-        data: updateData,
-        select: {
-          id: true,
-          courseId: true,
-          location: true,
-          startsAt: true,
-          endsAt: true,
-          content: true,
-          homework: true,
-          createdAt: true,
-        },
-      });
-
-      return res.status(200).json({
-        data: updatedSession,
-      });
+      // No ignoreConflicts here: only admins can override a schedule conflict.
+      const { locationId, startsAt, endsAt, content, homework } = req.body;
+      const result = await updateSession(sessionId, userId, { locationId, startsAt, endsAt, content, homework }, false);
+      return res.status(result.status).json(result.body);
     } catch (err: unknown) {
       console.error(err);
 
@@ -711,6 +631,7 @@ router.get(
             ? { instructorId: userId }
             : { enrollments: { some: { userId } } },
         },
+        select: SESSION_SELECT,
       });
 
       if (!session) {
@@ -723,7 +644,7 @@ router.get(
       }
 
       return res.status(200).json({
-        data: session,
+        data: toSession(session),
       });
     } catch (err: unknown) {
       console.error(err);
