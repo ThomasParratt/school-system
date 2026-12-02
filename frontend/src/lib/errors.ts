@@ -33,6 +33,7 @@ const SHOWN_AS_IS = new Set([
     "ROOM_REQUIRED",
     "ROOM_NOT_ALLOWED",
     "ROOM_IN_USE",
+    "SCHOOL_LOCATION",
 ]);
 
 /** A message for the user about a failed action. Unknown API errors keep their code, e.g. "… (FETCH_USERS_ERROR)". */

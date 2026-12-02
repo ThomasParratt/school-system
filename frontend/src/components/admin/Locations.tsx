@@ -8,7 +8,7 @@ import { showWarnings } from "../../lib/scheduleSave";
 import CrudList from "./CrudList";
 import CrudModal from "./CrudModal";
 
-const EMPTY_FORM: LocationForm = { name: "", address: "", online: false, isSchool: false, teachFromId: null };
+const EMPTY_FORM: LocationForm = { name: "", address: "", online: false, teachFromId: null };
 
 const FIELD = "border border-gray-200 rounded p-1 w-64";
 
@@ -20,7 +20,6 @@ function toForm(location: Location): LocationForm {
         name: location.name,
         address: location.address ?? "",
         online: location.online,
-        isSchool: location.isSchool,
         teachFromId: location.teachFromId,
     };
 }
@@ -29,8 +28,8 @@ function toForm(location: Location): LocationForm {
 function toBody(form: LocationForm): CreateLocationBody & UpdateLocationBody {
     const address = form.address.trim();
     return form.online
-        ? { name: form.name.trim(), online: true, address: null, isSchool: false, teachFromId: form.teachFromId }
-        : { name: form.name.trim(), online: false, address: address || null, isSchool: form.isSchool, teachFromId: null };
+        ? { name: form.name.trim(), online: true, address: null, teachFromId: form.teachFromId }
+        : { name: form.name.trim(), online: false, address: address || null, teachFromId: null };
 }
 
 /** What a row says about travel-time checks for the location. */
@@ -57,6 +56,8 @@ export default function Locations({ token }: { token: string | null }) {
     });
 
     const school = locations.find(location => location.isSchool);
+    // The school is fixed: it can be renamed and given an address, but not made online.
+    const editingSchool = school !== undefined && school.id === editingId;
     const places = locations.filter(location => !location.online && location.id !== editingId);
 
     async function handleSave() {
@@ -142,17 +143,19 @@ export default function Locations({ token }: { token: string | null }) {
                         className={FIELD}
                     />
                 </p>
-                <p className="flex justify-between items-center mb-2">
-                    <strong>Online</strong>
-                    <span className="w-64">
-                        <input
-                            type="checkbox"
-                            aria-label="Online"
-                            checked={form.online}
-                            onChange={(e) => setForm(prev => ({ ...prev, online: e.target.checked }))}
-                        />
-                    </span>
-                </p>
+                {!editingSchool && (
+                    <p className="flex justify-between items-center mb-2">
+                        <strong>Online</strong>
+                        <span className="w-64">
+                            <input
+                                type="checkbox"
+                                aria-label="Online"
+                                checked={form.online}
+                                onChange={(e) => setForm(prev => ({ ...prev, online: e.target.checked }))}
+                            />
+                        </span>
+                    </p>
+                )}
                 {form.online ? (
                     <p className="flex justify-between items-center mb-2">
                         <strong>Taught from</strong>
@@ -189,17 +192,6 @@ export default function Locations({ token }: { token: string | null }) {
                                 school&apos;s; the postcode isn&apos;t needed. Leave empty if there&apos;s no address.
                             </p>
                         </div>
-                        <p className="flex justify-between items-center mb-2">
-                            <strong>The school</strong>
-                            <span className="w-64">
-                                <input
-                                    type="checkbox"
-                                    aria-label="The school"
-                                    checked={form.isSchool}
-                                    onChange={(e) => setForm(prev => ({ ...prev, isSchool: e.target.checked }))}
-                                />
-                            </span>
-                        </p>
                     </>
                 )}
             </CrudModal>

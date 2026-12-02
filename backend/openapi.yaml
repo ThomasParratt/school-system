@@ -299,7 +299,10 @@ components:
         online:
           type: boolean
         isSchool:
-          description: The school. Online sessions are taught from it unless teachFromId says otherwise.
+          description: >
+            The school, of which there is always exactly one. Sessions there are booked into
+            its rooms, and online sessions are taught from it unless teachFromId says
+            otherwise. Read-only: the school can't be changed or deleted, only edited.
           type: boolean
         teachFromId:
           description: For an online location, where its sessions are taught from. Null means the school.
@@ -308,9 +311,9 @@ components:
 
     LocationFields:
       description: >
-        An online location has no address and can't be the school; only an online
-        location has a teachFromId, which must be a location that isn't online. Making a
-        location the school stops the previous one being it. A new address is looked up
+        An online location has no address, and the school can't be made online; only an
+        online location has a teachFromId, which must be a location that isn't online. A
+        new address is looked up
         with Digitransit, nearest the school first. It must be a street address with a
         house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full
         form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit
@@ -324,8 +327,6 @@ components:
           nullable: true
           pattern: "\\S"
         online:
-          type: boolean
-        isSchool:
           type: boolean
         teachFromId:
           type: integer
@@ -2434,8 +2435,9 @@ paths:
     delete:
       summary: Delete a location
       description: >
-        Only a location no session uses (LOCATION_IN_USE otherwise). Online locations
-        taught from it go back to being taught from the school.
+        Only a location no session uses (LOCATION_IN_USE otherwise), and never the school
+        (SCHOOL_LOCATION). Online locations taught from it go back to being taught from
+        the school.
       security:
         - bearerAuth: [admin]
       parameters:
@@ -2488,7 +2490,7 @@ paths:
                 $ref: "#/components/schemas/Error"
 
         "409":
-          description: "LOCATION_IN_USE: sessions take place here"
+          description: "LOCATION_IN_USE: sessions take place here, or SCHOOL_LOCATION: it is the school"
           content:
             application/json:
               schema:

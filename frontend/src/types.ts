@@ -94,7 +94,6 @@ export type LocationForm = {
     name: string;
     address: string;
     online: boolean;
-    isSchool: boolean;
     /** For an online location; null is the school. */
     teachFromId: number | null;
 };

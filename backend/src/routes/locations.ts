@@ -79,19 +79,14 @@ async function geocode(address: string | null): Promise<Geocoded> {
 const ADDRESS_NOT_FOUND = "Digitransit couldn't find this street address in Finland. Enter the street name in " +
   "Finnish, the house number and the city, e.g. \"Kansakoulukatu 3, Helsinki\".";
 
-/** Saves a location, first clearing the school flag elsewhere if this one is the school. */
-function saveLocation(id: number | null, data: LocationState & Partial<Coordinates>) {
-  return prisma.$transaction(async tx => {
-    if (data.isSchool) {
-      await tx.location.updateMany({
-        where: { isSchool: true, ...(id !== null && { id: { not: id } }) },
-        data: { isSchool: false },
-      });
-    }
-    return id === null
-      ? tx.location.create({ data, select: LOCATION_SELECT })
-      : tx.location.update({ where: { id }, data, select: LOCATION_SELECT });
-  });
+/**
+ * Saves a location. Which one is the school is fixed (made by a migration), so isSchool
+ * is never written here.
+ */
+function saveLocation(id: number | null, { isSchool: _isSchool, ...data }: LocationState & Partial<Coordinates>) {
+  return id === null
+    ? prisma.location.create({ data, select: LOCATION_SELECT })
+    : prisma.location.update({ where: { id }, data, select: LOCATION_SELECT });
 }
 
 // GET /locations
@@ -108,12 +103,12 @@ router.get("/", requireAuth, requireRole("admin", "instructor"), async (_req, re
 // POST /locations
 router.post("/", requireAuth, requireRole("admin"), async (req, res) => {
   try {
-    const { name, address, online, isSchool, teachFromId } = req.body;
+    const { name, address, online, teachFromId } = req.body;
     const location: LocationState = {
       name: name.trim(),
       address: address?.trim() ?? null,
       online: online ?? false,
-      isSchool: isSchool ?? false,
+      isSchool: false,
       teachFromId: teachFromId ?? null,
     };
 
@@ -141,8 +136,8 @@ router.post("/", requireAuth, requireRole("admin"), async (req, res) => {
 router.patch("/:id", requireAuth, requireRole("admin"), async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { name, address, online, isSchool, teachFromId } = req.body;
-    if ([name, address, online, isSchool, teachFromId].every(value => value === undefined)) {
+    const { name, address, online, teachFromId } = req.body;
+    if ([name, address, online, teachFromId].every(value => value === undefined)) {
       return errorResponse(res, 400, "No valid fields provided", "EMPTY_UPDATE");
     }
 
@@ -153,7 +148,7 @@ router.patch("/:id", requireAuth, requireRole("admin"), async (req, res) => {
       name: name?.trim() ?? current.name,
       address: address === undefined ? current.address : address?.trim() ?? null,
       online: online ?? current.online,
-      isSchool: isSchool ?? current.isSchool,
+      isSchool: current.isSchool,
       teachFromId: teachFromId === undefined ? current.teachFromId : teachFromId,
     };
 
@@ -187,6 +182,12 @@ router.patch("/:id", requireAuth, requireRole("admin"), async (req, res) => {
 router.delete("/:id", requireAuth, requireRole("admin"), async (req, res) => {
   try {
     const id = Number(req.params.id);
+
+    const location = await prisma.location.findUnique({ where: { id }, select: { isSchool: true } });
+    if (!location) return errorResponse(res, 404, "Location not found", "LOCATION_NOT_FOUND");
+    if (location.isSchool) {
+      return errorResponse(res, 409, "The school can't be deleted. Change its address instead.", "SCHOOL_LOCATION");
+    }
 
     const sessions = await prisma.classSession.count({ where: { locationId: id } });
     if (sessions > 0) {

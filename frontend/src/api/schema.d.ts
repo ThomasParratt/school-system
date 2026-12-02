@@ -2426,7 +2426,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a location
-         * @description Only a location no session uses (LOCATION_IN_USE otherwise). Online locations taught from it go back to being taught from the school.
+         * @description Only a location no session uses (LOCATION_IN_USE otherwise), and never the school (SCHOOL_LOCATION). Online locations taught from it go back to being taught from the school.
          */
         delete: {
             parameters: {
@@ -2488,7 +2488,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description LOCATION_IN_USE: sessions take place here */
+                /** @description LOCATION_IN_USE: sessions take place here, or SCHOOL_LOCATION: it is the school */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3122,17 +3122,16 @@ export interface components {
             latitude: number | null;
             longitude: number | null;
             online: boolean;
-            /** @description The school. Online sessions are taught from it unless teachFromId says otherwise. */
+            /** @description The school, of which there is always exactly one. Sessions there are booked into its rooms, and online sessions are taught from it unless teachFromId says otherwise. Read-only: the school can't be changed or deleted, only edited. */
             isSchool: boolean;
             /** @description For an online location, where its sessions are taught from. Null means the school. */
             teachFromId: number | null;
         };
-        /** @description An online location has no address and can't be the school; only an online location has a teachFromId, which must be a location that isn't online. Making a location the school stops the previous one being it. A new address is looked up with Digitransit, nearest the school first. It must be a street address with a house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit can't be reached, it is saved as typed, without coordinates, with a warning. */
+        /** @description An online location has no address, and the school can't be made online; only an online location has a teachFromId, which must be a location that isn't online. A new address is looked up with Digitransit, nearest the school first. It must be a street address with a house number (ADDRESS_NOT_FOUND otherwise) and is saved in Digitransit's full form, e.g. "kansakoulukatu 3" as "Kansakoulukatu 3, Helsinki". If Digitransit can't be reached, it is saved as typed, without coordinates, with a warning. */
         LocationFields: {
             name?: components["schemas"]["NonEmptyString"];
             address?: string | null;
             online?: boolean;
-            isSchool?: boolean;
             teachFromId?: number | null;
         };
         /** @description A room at the school. */

@@ -45,4 +45,16 @@ export default async function globalSetup() {
       DATABASE_URL: databaseUrl,
     },
   });
+
+  // Start every run from empty tables: migrations add rows (the school location), and
+  // a run that stopped part-way leaves its data behind.
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query(
+      'TRUNCATE "enrollments", "class_sessions", "courses", "users", "locations", "rooms" RESTART IDENTITY CASCADE',
+    );
+  } finally {
+    await client.end();
+  }
 }

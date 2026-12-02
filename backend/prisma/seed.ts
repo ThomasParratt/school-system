@@ -228,23 +228,15 @@ async function main() {
     }
   }
 
-  // The school, and an online location taught from it. The address is an example:
-  // change it to the school's own. Its coordinates are set here so seeding doesn't need
-  // a Digitransit key; a changed address is looked up again when saved in the app.
-  const school = await prisma.location.findFirst({ where: { isSchool: true }, select: { id: true } });
-  if (!school) {
-    await prisma.location.upsert({
-      where: { name: "School" },
-      update: { isSchool: true },
-      create: {
-        name: "School",
-        address: "Kaivokatu 1, 00100 Helsinki",
-        latitude: 60.171,
-        longitude: 24.9414,
-        isSchool: true,
-      },
-    });
-  }
+  // The school (a migration makes it) gets an example address if it has none: change it
+  // to the school's own. Its coordinates are set here so seeding doesn't need a
+  // Digitransit key; a changed address is looked up again when saved in the app.
+  await prisma.location.updateMany({
+    where: { isSchool: true, address: null },
+    data: { address: "Kaivokatu 1, 00100 Helsinki", latitude: 60.171, longitude: 24.9414 },
+  });
+
+  // An online location, taught from the school.
   await prisma.location.upsert({
     where: { name: "Online" },
     update: {},
