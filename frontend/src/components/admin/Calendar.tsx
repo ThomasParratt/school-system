@@ -19,6 +19,8 @@ import { saveWithScheduleCheck } from "../../lib/scheduleSave";
 import { useLocations } from "../../hooks/useLocations";
 import SessionPlaceFields from "../SessionPlaceFields";
 import { useRooms } from "../../hooks/useRooms";
+import { useAttendance } from "../../hooks/useAttendance";
+import AttendanceFields from "../AttendanceFields";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
@@ -64,6 +66,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
   const [addForm, setAddForm] = useState<AddForm>(EMPTY_ADD_FORM);
   const { locations } = useLocations(token);
   const rooms = useRooms(token);
+  const attendance = useAttendance(token, clickedSession?.id, false);
 
   const calendarRef = useRef<FullCalendar | null>(null);
 
@@ -89,6 +92,8 @@ export default function Calendar({ token, courses }: CalendarProps) {
           { canOverride: true }
       );
       if (!saved) return;
+      // After the session, so a schedule conflict stops the whole save.
+      if (!(await attendance.save())) return;
       setClickedSession(null);
       setEvents(await loadSessions());
   }
@@ -428,6 +433,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
                     className="border border-gray-200 rounded p-1 w-64"
                 />
             </p>
+            <AttendanceFields {...attendance} />
             <div>
               <button
                   type="button"

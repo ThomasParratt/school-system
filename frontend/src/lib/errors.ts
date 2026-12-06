@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
     LOCATION_EXISTS: "A location with this name already exists.",
     ROOM_EXISTS: "A room with this name already exists.",
     ROOM_NOT_FOUND: "That room no longer exists. Reload the page.",
+    STUDENT_NOT_ENROLLED: "A student is no longer enrolled in this course. Reopen the register.",
 };
 
 /** Codes whose API message is written for the user and says more than a fixed text could. */

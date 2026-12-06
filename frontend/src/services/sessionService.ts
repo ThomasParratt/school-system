@@ -1,4 +1,4 @@
-import type { ApiResponse, Session, SessionListQuery, UpdateMySessionBody, UpdateSessionBody } from "../types";
+import type { ApiResponse, AttendanceUpdateBody, Session, SessionListQuery, UpdateMySessionBody, UpdateSessionBody } from "../types";
 import { apiFetch } from "./http";
 import { fetchAllPages, toQueryString } from "./query";
 
@@ -56,4 +56,23 @@ export function adminUpdateSession(
     session: UpdateSessionBody
 ): Promise<ApiResponse<"/sessions/{id}", "patch">> {
     return apiFetch(`/sessions/${sessionId}`, { method: "PATCH", token, body: session });
+}
+
+/** A session's attendance register: the admin's (any session), or the instructor's own (mine). */
+export function getAttendance(
+    token: string | null,
+    sessionId: number,
+    mine: boolean
+): Promise<ApiResponse<"/sessions/{id}/attendance", "get">> {
+    return apiFetch(`${mine ? "/users/me" : ""}/sessions/${sessionId}/attendance`, { token });
+}
+
+/** Marks (or, with a null status, unmarks) the students listed; others keep their marks. */
+export function updateAttendance(
+    token: string | null,
+    sessionId: number,
+    mine: boolean,
+    body: AttendanceUpdateBody
+): Promise<ApiResponse<"/sessions/{id}/attendance", "patch">> {
+    return apiFetch(`${mine ? "/users/me" : ""}/sessions/${sessionId}/attendance`, { method: "PATCH", token, body });
 }
