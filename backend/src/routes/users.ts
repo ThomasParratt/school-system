@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
 import { byName, byStart, COURSE_ORDER, USER_ORDER } from "../lib/order.js";
 import { SESSION_SELECT, toSession, updateSession } from "../lib/sessions.js";
+import { getAttendance, updateAttendance } from "../lib/attendance.js";
 import { pageArgs, pageMeta, queryString } from "../lib/pagination.js";
 import { authSession } from "../lib/auth.js";
 import type { Prisma, Role } from "@prisma/client";
@@ -653,5 +654,27 @@ router.get(
     }
   }
 );
+
+// GET /users/me/sessions/:id/attendance (a session the instructor teaches)
+router.get("/me/sessions/:id/attendance", requireAuth, requireRole("instructor"), async (req, res) => {
+  try {
+    const result = await getAttendance(Number(req.params.id), Number(req.user?.id));
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error(err);
+    return errorResponse(res, 500, "Failed to fetch attendance", "FETCH_ATTENDANCE_ERROR");
+  }
+});
+
+// PATCH /users/me/sessions/:id/attendance (a session the instructor teaches)
+router.patch("/me/sessions/:id/attendance", requireAuth, requireRole("instructor"), async (req, res) => {
+  try {
+    const result = await updateAttendance(Number(req.params.id), Number(req.user?.id), req.body.records);
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error(err);
+    return errorResponse(res, 500, "Failed to update attendance", "UPDATE_ATTENDANCE_ERROR");
+  }
+});
 
 export default router;

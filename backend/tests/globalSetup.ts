@@ -52,7 +52,7 @@ export default async function globalSetup() {
   await client.connect();
   try {
     await client.query(
-      'TRUNCATE "enrollments", "class_sessions", "courses", "users", "locations", "rooms" RESTART IDENTITY CASCADE',
+      'TRUNCATE "attendance", "enrollments", "class_sessions", "courses", "users", "locations", "rooms" RESTART IDENTITY CASCADE',
     );
   } finally {
     await client.end();

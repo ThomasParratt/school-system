@@ -46,6 +46,7 @@ model User {
 
 	taughtCourses Course[]     @relation("InstructorCourses")
 	enrollments   Enrollment[]
+	attendance    Attendance[]
 
 	@@map("users")
 }
@@ -85,6 +86,7 @@ model ClassSession {
 	course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 	location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
 	room     Room?    @relation(fields: [roomId], references: [id], onDelete: Restrict)
+	attendance Attendance[]
 
 	@@unique([courseId, startsAt])
 	@@index([locationId])
@@ -110,6 +112,31 @@ model Location {
 	sessions    ClassSession[]
 
 	@@map("locations")
+}
+
+enum AttendanceStatus {
+	present
+	absent
+	// The student cancelled, but too late to be excused.
+	cancelled_too_late
+}
+
+// A student's attendance at one session of a course they're enrolled in. A student
+// with no row hasn't been marked yet.
+model Attendance {
+	id        Int              @id @default(autoincrement())
+	sessionId Int              @map("session_id")
+	userId    Int              @map("user_id")
+	status    AttendanceStatus
+	createdAt DateTime         @default(now()) @map("created_at")
+	updatedAt DateTime         @updatedAt @map("updated_at")
+
+	session ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+	user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+	@@unique([sessionId, userId])
+	@@index([userId])
+	@@map("attendance")
 }
 
 model Enrollment {
