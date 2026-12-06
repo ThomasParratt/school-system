@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
 import { SESSION_ORDER } from "../lib/order.js";
 import { SESSION_SELECT, toSession, updateSession } from "../lib/sessions.js";
+import { getAttendance, updateAttendance } from "../lib/attendance.js";
 import { pageArgs, pageMeta, queryInt, queryString } from "../lib/pagination.js";
 import type { Prisma } from "@prisma/client";
 
@@ -108,6 +109,28 @@ router.patch(
     }
   }
 );
+
+// GET /sessions/:id/attendance
+router.get("/:id/attendance", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const result = await getAttendance(Number(req.params.id), null);
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error(err);
+    return errorResponse(res, 500, "Failed to fetch attendance", "FETCH_ATTENDANCE_ERROR");
+  }
+});
+
+// PATCH /sessions/:id/attendance
+router.patch("/:id/attendance", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const result = await updateAttendance(Number(req.params.id), null, req.body.records);
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error(err);
+    return errorResponse(res, 500, "Failed to update attendance", "UPDATE_ATTENDANCE_ERROR");
+  }
+});
 
 // DELETE /sessions/:id
 router.delete(

@@ -25,6 +25,10 @@ export type Room = Schemas["Room"];
 /** A session on the room schedule, with its course, instructor and (one-to-one) student. */
 export type ScheduledSession = Schemas["ScheduledSession"];
 export type Enrollment = Schemas["Enrollment"];
+export type AttendanceStatus = Schemas["AttendanceStatus"];
+/** A student on a session's register, with their mark (null when not marked yet). */
+export type AttendanceEntry = Schemas["AttendanceEntry"];
+export type AttendanceUpdateBody = Schemas["AttendanceUpdate"];
 export type PageMeta = Schemas["PageMeta"];
 
 type Method = "get" | "post" | "patch" | "delete";

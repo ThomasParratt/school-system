@@ -11,6 +11,8 @@ import { saveWithScheduleCheck } from "../../lib/scheduleSave";
 import { useLocations } from "../../hooks/useLocations";
 import SessionPlaceFields from "../SessionPlaceFields";
 import { useRooms } from "../../hooks/useRooms";
+import { useAttendance } from "../../hooks/useAttendance";
+import AttendanceFields from "../AttendanceFields";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
@@ -30,6 +32,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
   const [editForm, setEditForm] = useState<Partial<Session>>({});
   const { locations } = useLocations(token);
   const rooms = useRooms(token);
+  const attendance = useAttendance(token, clickedSession?.id, true);
 
   async function handleUpdateSession(sessionId: number) {
       if (!token || !editForm) return;
@@ -45,6 +48,8 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
           { canOverride: false }
       );
       if (!saved) return;
+      // After the session, so a schedule conflict stops the whole save.
+      if (!(await attendance.save())) return;
       await refreshSessions();
       setClickedSession(null);
   }
@@ -121,6 +126,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
                     className="border border-gray-200 rounded p-1 w-64"
                 />
             </p>
+            <AttendanceFields {...attendance} />
         </CrudModal>
       </div>
     </div>
