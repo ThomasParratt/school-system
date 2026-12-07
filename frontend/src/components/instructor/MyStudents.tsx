@@ -1,10 +1,11 @@
 import { useState } from "react";
-import type { MyStudentsProps, User } from "../../types";
+import type { MyStudentsProps, MyStudent } from "../../types";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import ScrollArea from "../ScrollArea";
+import FilterRow from "../FilterRow";
 
-export default function MyStudents({ users }: MyStudentsProps) {
-    const [selectedUser, setSelectedUser] = useState<User | null>(null);
+export default function MyStudents({ users, selection }: MyStudentsProps) {
+    const [selectedUser, setSelectedUser] = useState<MyStudent | null>(null);
     useEscapeKey(selectedUser !== null, () => setSelectedUser(null));
 
     return (
@@ -15,17 +16,13 @@ export default function MyStudents({ users }: MyStudentsProps) {
             <ScrollArea>
                 <ol>
                     {users.map(user => (
-                        <li key={user.id} className="mb-1">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedUser(user)}
-                                className="w-full text-left px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
-                            >
-                                <span className="block truncate" title={`${user.secondName}, ${user.firstName}`}>
-                                    {user.secondName}, {user.firstName}
-                                </span>
-                            </button>
-                        </li>
+                        <FilterRow
+                            key={user.id}
+                            label={`${user.secondName}, ${user.firstName}`}
+                            pressed={selection.isSelected(user.id)}
+                            onToggle={() => selection.toggle(user.id)}
+                            onDetails={() => setSelectedUser(user)}
+                        />
                     ))}
                 </ol>
             </ScrollArea>

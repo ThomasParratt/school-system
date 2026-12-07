@@ -5,6 +5,8 @@ import { getUserCourses, getUserSessions } from "../../services/userService";
 import MyCourses from "./MyCourses";
 import MyCalendar from "./MyCalendar";
 import MyLessons from "./MyLessons";
+import { rowToggle, useCalendarFilter } from "../../lib/calendarFilter";
+import CalendarFilterBar from "../CalendarFilterBar";
 
 export default function StudentDash() {
   const { token } = useAuth();
@@ -31,13 +33,21 @@ export default function StudentDash() {
     void loadData();
   }, [token]);
 
+  // Courses selected in My Courses narrow the calendar (not My Lessons) to their sessions.
+  const filter = useCalendarFilter();
+  const selectedCourses = filter.selected.flatMap(key => courses.filter(c => c.id === key.id));
+  const shownCourseIds = new Set(selectedCourses.map(c => c.id));
+  const calendarSessions = selectedCourses.length > 0
+    ? sessions.filter(session => shownCourseIds.has(session.courseId))
+    : sessions;
+
   return (
     <div className="flex flex-1 min-h-0 gap-4 pt-4">
 
       {/* Side column */}
       <div className="flex flex-col flex-1 min-w-0 min-h-0 gap-4">
         <div className="flex-none max-h-[40%] min-h-0 bg-gray-100 rounded-xl p-4 flex flex-col text-left">
-          <MyCourses token={token} courses={courses} />
+          <MyCourses token={token} courses={courses} selection={rowToggle(filter, "course")} />
         </div>
 
         <div className="flex-1 min-h-0 bg-gray-100 rounded-xl p-4 flex flex-col text-left">
@@ -47,7 +57,8 @@ export default function StudentDash() {
 
       {/* Main Calendar */}
       <div className="flex-[3] min-h-0 h-full bg-gray-100 rounded-xl p-4 flex flex-col text-left">
-        <MyCalendar token={token} courses={courses} sessions={sessions} />
+        <CalendarFilterBar labels={selectedCourses.map(c => `${c.title} ${c.level}`)} onClear={filter.clear} />
+        <MyCalendar token={token} courses={courses} sessions={calendarSessions} />
       </div>
     </div>
   );
