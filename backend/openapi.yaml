@@ -165,6 +165,20 @@ components:
               type: integer
               minimum: 0
 
+    MyStudent:
+      description: >
+        A student as GET /users/me/students lists them, with the IDs of the calling
+        instructor's courses they're enrolled in (ascending).
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          required: [courseIds]
+          properties:
+            courseIds:
+              type: array
+              items:
+                $ref: "#/components/schemas/Id"
+
     AuthSession:
       description: >
         The signed-in user and their bearer token. While user.mustChangePassword is true, the
@@ -1145,7 +1159,7 @@ paths:
   /users/me/students:
     get:
       summary: Get students of the logged-in instructor
-      description: Returns a list of students enrolled in courses taught by the authenticated instructor. Requires instructor role.
+      description: Returns a list of students enrolled in courses taught by the authenticated instructor. Each carries the IDs of those courses they are enrolled in. Requires instructor role.
       security:
         - bearerAuth: [instructor]
       responses:
@@ -1160,7 +1174,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/User"
+                      $ref: "#/components/schemas/MyStudent"
 
         "401":
           description: Unauthorized

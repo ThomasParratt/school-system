@@ -869,7 +869,7 @@ export interface paths {
         };
         /**
          * Get students of the logged-in instructor
-         * @description Returns a list of students enrolled in courses taught by the authenticated instructor. Requires instructor role.
+         * @description Returns a list of students enrolled in courses taught by the authenticated instructor. Each carries the IDs of those courses they are enrolled in. Requires instructor role.
          */
         get: {
             parameters: {
@@ -887,7 +887,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data: components["schemas"]["User"][];
+                            data: components["schemas"]["MyStudent"][];
                         };
                     };
                 };
@@ -3398,6 +3398,10 @@ export interface components {
         /** @description A user as GET /users lists it, with the number of courses they're enrolled in. */
         UserListItem: components["schemas"]["User"] & {
             enrollmentCount: number;
+        };
+        /** @description A student as GET /users/me/students lists them, with the IDs of the calling instructor's courses they're enrolled in (ascending). */
+        MyStudent: components["schemas"]["User"] & {
+            courseIds: components["schemas"]["Id"][];
         };
         /** @description The signed-in user and their bearer token. While user.mustChangePassword is true, the token is answered 403 PASSWORD_CHANGE_REQUIRED everywhere except POST /users/me/password. */
         AuthSession: {
