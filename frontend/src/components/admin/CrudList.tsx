@@ -1,5 +1,6 @@
 import bin from "../../../assets/bin.png";
 import edit from "../../../assets/edit.png";
+import type { RowToggle } from "../../lib/calendarFilter";
 
 /** An extra column in the full-tab table, after the label. */
 export type CrudColumn<T> = {
@@ -21,6 +22,11 @@ type CrudListProps<T> = {
     labelHeader?: string;
     /** Extra columns, shown only in the full table (not when dense). */
     columns?: CrudColumn<T>[];
+    /**
+     * Makes each dense row's label a toggle (the dashboard's calendar filter). Edit and
+     * Delete stay separate buttons, so they don't toggle it.
+     */
+    selection?: RowToggle;
 };
 
 const iconButton = "rounded cursor-pointer hover:opacity-70 focus-visible:outline-2 focus-visible:outline-indigo-600";
@@ -46,20 +52,37 @@ export default function CrudList<T>({
     onDelete,
     dense = false,
     labelHeader = "Name",
-    columns = []
+    columns = [],
+    selection
 }: CrudListProps<T>) {
     if (dense) {
         return (
             <ol>
-                {items.map(item => (
-                    <li
-                        key={getKey(item)}
-                        className="flex justify-between items-center gap-2 mb-1"
-                    >
-                        <span className="min-w-0 truncate">{renderLabel(item)}</span>
-                        <RowActions onEdit={() => onEdit(item)} onDelete={() => onDelete(getKey(item))} />
-                    </li>
-                ))}
+                {items.map(item => {
+                    const id = getKey(item);
+                    const pressed = selection?.isSelected(id) ?? false;
+                    return (
+                        <li
+                            key={id}
+                            className={`flex justify-between items-center gap-2 mb-1 rounded px-1 ${pressed ? "bg-indigo-100" : ""}`}
+                        >
+                            {selection ? (
+                                <button
+                                    type="button"
+                                    aria-pressed={pressed}
+                                    title="Show only these sessions in the calendar"
+                                    onClick={() => selection.toggle(id)}
+                                    className={`min-w-0 flex-1 truncate text-left rounded cursor-pointer hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 ${pressed ? "font-semibold text-indigo-800" : ""}`}
+                                >
+                                    {renderLabel(item)}
+                                </button>
+                            ) : (
+                                <span className="min-w-0 truncate">{renderLabel(item)}</span>
+                            )}
+                            <RowActions onEdit={() => onEdit(item)} onDelete={() => onDelete(id)} />
+                        </li>
+                    );
+                })}
             </ol>
         );
     }

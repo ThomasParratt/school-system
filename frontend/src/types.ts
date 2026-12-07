@@ -1,4 +1,5 @@
 import type { components, paths } from "./api/schema";
+import type { RowToggle } from "./lib/calendarFilter";
 
 // ---------------------------------------------------------------------------
 // API shapes. These come from backend/openapi.yaml through src/api/schema.d.ts,
@@ -108,6 +109,8 @@ export type ListVariant = "compact" | "full";
 /** Layout props shared by the admin lists. */
 export type ListLayoutProps = {
     variant?: ListVariant;
+    /** On the dashboard, makes the rows toggle the calendar filter. */
+    selection?: RowToggle;
 }
 
 export type CoursesProps = ListLayoutProps & {
