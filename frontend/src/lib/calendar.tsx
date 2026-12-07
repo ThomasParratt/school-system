@@ -54,14 +54,16 @@ function renderSession(arg: EventContentArg) {
     const { title, start, end } = arg.event;
     const { location } = arg.event.extendedProps;
 
-    // Clipped, so a narrow event can't spill its text into the next day.
+    const times = `${start?.toLocaleTimeString([], TIME)} - ${end?.toLocaleTimeString([], TIME)}`;
+    const details = [times, location].filter(Boolean).join(" · ");
+
+    // Two small lines, so a 45-minute lesson (36px on the squashed grid) shows them all.
+    // Clipped, so a narrow event can't spill its text into the next day; the tooltip
+    // has the lot.
     return (
-        <div className="h-full overflow-hidden p-1 leading-tight">
-            <div className="truncate font-medium" title={title}>{title}</div>
-            <div className="truncate">{location}</div>
-            <div className="truncate">
-                {start?.toLocaleTimeString([], TIME)} - {end?.toLocaleTimeString([], TIME)}
-            </div>
+        <div className="h-full overflow-hidden px-1 py-px text-xs leading-tight" title={`${title}\n${details}`}>
+            <div className="truncate font-medium">{title}</div>
+            <div className="truncate">{details}</div>
         </div>
     );
 }
@@ -79,6 +81,8 @@ export const BASE_CALENDAR_OPTIONS: CalendarOptions = {
     slotMinTime: "08:00:00",
     slotMaxTime: "22:00:00",
     slotDuration: "00:15:00",
+    // One label an hour: the squashed 15-minute slots are too short for one each.
+    slotLabelInterval: "01:00",
     slotLabelFormat: TIME,
     eventTimeFormat: TIME,
     // Overlapping sessions sit side by side, at most two per slot; the rest go behind
