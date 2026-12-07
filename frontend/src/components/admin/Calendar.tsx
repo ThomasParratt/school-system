@@ -160,7 +160,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
           const data: CalendarSession[] = await getAllSessions(token, {
               from: range.from,
               to: range.to,
-              ...(courseId ? { courseId } : {}),
+              ...(courseId ? { courseId: [courseId] } : {}),
           });
 
           return data.map((session: CalendarSession) =>

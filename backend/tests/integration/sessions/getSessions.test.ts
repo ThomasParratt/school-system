@@ -4,6 +4,8 @@ import { describe, it, expect, afterEach } from "vitest";
 import { loginAsAdmin, loginAsStudent } from "../helpers/auth.js";
 import { createCourse } from "../factories/courseFactory.js";
 import { createSession } from "../factories/sessionFactory.js";
+import { createUser } from "../factories/userFactory.js";
+import { createEnrollment } from "../factories/enrollmentFactory.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
 type Listed = { id: number; startsAt: string };
@@ -104,6 +106,92 @@ describe("GET /sessions", () => {
     expect(response.body.data.map((s: Listed) => s.id)).toEqual([mine.id]);
   });
 
+  it("should filter by several courses", async () => {
+    const token = await loginAsAdmin();
+    const a = await createCourse();
+    const b = await createCourse();
+    const other = await createCourse();
+    const inA = await createSession({ courseId: a.id, ...at("2026-03-01T09:00:00Z") });
+    const inB = await createSession({ courseId: b.id, ...at("2026-03-02T09:00:00Z") });
+    await createSession({ courseId: other.id, ...at("2026-03-03T09:00:00Z") });
+
+    const response = await request(app)
+      .get(list(`courseId=${a.id}&courseId=${b.id}`))
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response).toSatisfyApiSpec();
+    expect(response.body.data.map((s: Listed) => s.id)).toEqual([inA.id, inB.id]);
+  });
+
+  it("should filter by instructor: the sessions of the courses they teach", async () => {
+    const token = await loginAsAdmin();
+    const instructor = await createUser({ role: "instructor" });
+    const first = await createCourse({ instructorId: instructor.id });
+    const second = await createCourse({ instructorId: instructor.id });
+    const other = await createCourse();
+    const inFirst = await createSession({ courseId: first.id, ...at("2026-03-01T09:00:00Z") });
+    const inSecond = await createSession({ courseId: second.id, ...at("2026-03-02T09:00:00Z") });
+    await createSession({ courseId: other.id, ...at("2026-03-03T09:00:00Z") });
+
+    const response = await request(app)
+      .get(list(`instructorId=${instructor.id}`))
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response).toSatisfyApiSpec();
+    expect(response.body.data.map((s: Listed) => s.id)).toEqual([inFirst.id, inSecond.id]);
+  });
+
+  it("should filter by student: the sessions of the courses they're enrolled in", async () => {
+    const token = await loginAsAdmin();
+    const student = await createUser();
+    const enrolled = await createCourse();
+    const other = await createCourse();
+    await createEnrollment({ userId: student.id, courseId: enrolled.id });
+    const mine = await createSession({ courseId: enrolled.id, ...at("2026-03-01T09:00:00Z") });
+    await createSession({ courseId: other.id, ...at("2026-03-02T09:00:00Z") });
+
+    const response = await request(app)
+      .get(list(`studentId=${student.id}`))
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response).toSatisfyApiSpec();
+    expect(response.body.data.map((s: Listed) => s.id)).toEqual([mine.id]);
+  });
+
+  it("should list sessions matching any of the course, instructor and student filters, within the range and search", async () => {
+    const token = await loginAsAdmin();
+    const instructor = await createUser({ role: "instructor" });
+    const student = await createUser();
+    const byCourse = await createCourse();
+    const byInstructor = await createCourse({ instructorId: instructor.id });
+    const byStudent = await createCourse();
+    const other = await createCourse();
+    await createEnrollment({ userId: student.id, courseId: byStudent.id });
+
+    const s1 = await createSession({ courseId: byCourse.id, ...at("2026-03-01T09:00:00Z"), content: "Verbs" });
+    const s2 = await createSession({ courseId: byInstructor.id, ...at("2026-03-02T09:00:00Z"), content: "Verbs" });
+    const s3 = await createSession({ courseId: byStudent.id, ...at("2026-03-03T09:00:00Z"), content: "Verbs" });
+    await createSession({ courseId: other.id, ...at("2026-03-04T09:00:00Z"), content: "Verbs" });
+    // Matches a filter, but not the search or the range.
+    await createSession({ courseId: byCourse.id, ...at("2026-03-05T09:00:00Z"), content: "Nouns" });
+    await createSession({ courseId: byCourse.id, ...at("2026-04-01T09:00:00Z"), content: "Verbs" });
+
+    const response = await request(app)
+      .get(list(
+        `courseId=${byCourse.id}&instructorId=${instructor.id}&studentId=${student.id}` +
+        "&q=verbs&from=2026-03-01T00:00:00Z&to=2026-03-31T00:00:00Z"
+      ))
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response).toSatisfyApiSpec();
+    expect(response.body.data.map((s: Listed) => s.id)).toEqual([s1.id, s2.id, s3.id]);
+    expect(response.body.meta.total).toBe(3);
+  });
+
   it("should search location, content and homework, ignoring case", async () => {
     const token = await loginAsAdmin();
     const course = await createCourse();
@@ -127,6 +215,9 @@ describe("GET /sessions", () => {
     ["a date without a time", "from=2026-03-02"],
     ["a date that isn't one", "to=tomorrow"],
     ["courseId=0", "courseId=0"],
+    ["a courseId that isn't a number", "courseId=1&courseId=two"],
+    ["instructorId=0", "instructorId=0"],
+    ["studentId=0", "studentId=0"],
     ["limit=101", "limit=101"],
     ["an empty q", "q="],
   ])("should reject %s", async (_label, query) => {

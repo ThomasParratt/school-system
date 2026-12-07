@@ -2126,7 +2126,7 @@ export interface paths {
         };
         /**
          * List sessions, a page at a time
-         * @description Ordered by start time. q matches the location's name, content or homework. from and to pick sessions by when they start: from is included and to is not, so a calendar can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise).
+         * @description Ordered by start time. q matches the location's name, content or homework. from and to pick sessions by when they start: from is included and to is not, so a calendar can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise). courseId, instructorId and studentId each take one ID or several (courseId=1&courseId=2). Given together, they list the sessions that match any of them.
          */
         get: {
             parameters: {
@@ -2137,8 +2137,12 @@ export interface paths {
                     limit?: components["parameters"]["Limit"];
                     /** @description Free-text search, matched anywhere in the fields the endpoint names, ignoring case. */
                     q?: components["parameters"]["Search"];
-                    /** @description Only this course's sessions. */
-                    courseId?: components["schemas"]["Id"];
+                    /** @description Only these courses' sessions. */
+                    courseId?: components["schemas"]["IdList"];
+                    /** @description Only the sessions of courses these instructors teach. */
+                    instructorId?: components["schemas"]["IdList"];
+                    /** @description Only the sessions of courses these students are enrolled in. */
+                    studentId?: components["schemas"]["IdList"];
                     /** @description Only sessions starting at or after this time. */
                     from?: components["schemas"]["DateTime"];
                     /** @description Only sessions starting before this time. */
@@ -3346,6 +3350,8 @@ export interface components {
     schemas: {
         /** @description A database ID (Postgres INT). */
         Id: number;
+        /** @description One or more database IDs, as a repeated query parameter. */
+        IdList: components["schemas"]["Id"][];
         /** @description A string with at least one non-whitespace character. */
         NonEmptyString: string;
         /**

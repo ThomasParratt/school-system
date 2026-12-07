@@ -56,6 +56,14 @@ components:
       minimum: 1
       maximum: 2147483647
 
+    IdList:
+      description: One or more database IDs, as a repeated query parameter.
+      type: array
+      minItems: 1
+      maxItems: 100
+      items:
+        $ref: "#/components/schemas/Id"
+
     NonEmptyString:
       description: A string with at least one non-whitespace character.
       type: string
@@ -2171,6 +2179,8 @@ paths:
         Ordered by start time. q matches the location's name, content or homework. from and to
         pick sessions by when they start: from is included and to is not, so a calendar
         can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise).
+        courseId, instructorId and studentId each take one ID or several (courseId=1&courseId=2).
+        Given together, they list the sessions that match any of them.
       security:
         - bearerAuth: [admin]
       parameters:
@@ -2179,9 +2189,25 @@ paths:
         - $ref: "#/components/parameters/Search"
         - name: courseId
           in: query
-          description: Only this course's sessions.
+          description: Only these courses' sessions.
+          style: form
+          explode: true
           schema:
-            $ref: "#/components/schemas/Id"
+            $ref: "#/components/schemas/IdList"
+        - name: instructorId
+          in: query
+          description: Only the sessions of courses these instructors teach.
+          style: form
+          explode: true
+          schema:
+            $ref: "#/components/schemas/IdList"
+        - name: studentId
+          in: query
+          description: Only the sessions of courses these students are enrolled in.
+          style: form
+          explode: true
+          schema:
+            $ref: "#/components/schemas/IdList"
         - name: from
           in: query
           description: Only sessions starting at or after this time.

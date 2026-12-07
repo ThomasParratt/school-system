@@ -1,10 +1,17 @@
 import type { PageMeta } from "../types";
 
-/** A query string from the params that are set, e.g. "?role=student&page=2". */
-export function toQueryString(query: Record<string, string | number | undefined>): string {
+type QueryValue = string | number | undefined;
+
+/**
+ * A query string from the params that are set, e.g. "?role=student&page=2". A list is
+ * sent as a repeated param ("?courseId=1&courseId=2"); an empty list is left out.
+ */
+export function toQueryString(query: Record<string, QueryValue | QueryValue[]>): string {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
-        if (value !== undefined && value !== "") params.set(key, String(value));
+        for (const item of Array.isArray(value) ? value : [value]) {
+            if (item !== undefined && item !== "") params.append(key, String(item));
+        }
     }
     const qs = params.toString();
     return qs ? `?${qs}` : "";

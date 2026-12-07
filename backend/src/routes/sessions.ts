@@ -5,7 +5,7 @@ import { errorResponse, isPrismaError } from "../lib/validation.js";
 import { SESSION_ORDER } from "../lib/order.js";
 import { SESSION_SELECT, toSession, updateSession } from "../lib/sessions.js";
 import { getAttendance, updateAttendance } from "../lib/attendance.js";
-import { pageArgs, pageMeta, queryInt, queryString } from "../lib/pagination.js";
+import { pageArgs, pageMeta, queryIntList, queryString } from "../lib/pagination.js";
 import type { Prisma } from "@prisma/client";
 
 const router = Router();
@@ -15,7 +15,9 @@ router.get("/", requireAuth, requireRole("admin"), async (req, res) => {
   try {
     const page = pageArgs(req);
     const q = queryString(req.query.q);
-    const courseId = queryInt(req.query.courseId);
+    const courseIds = queryIntList(req.query.courseId);
+    const instructorIds = queryIntList(req.query.instructorId);
+    const studentIds = queryIntList(req.query.studentId);
     const fromParam = queryString(req.query.from);
     const toParam = queryString(req.query.to);
     const from = fromParam ? new Date(fromParam) : undefined;
@@ -25,16 +27,28 @@ router.get("/", requireAuth, requireRole("admin"), async (req, res) => {
       return errorResponse(res, 400, "to must be after from");
     }
 
+    // The course, instructor and student filters widen each other: a session that
+    // matches any of them is listed.
+    const matches: Prisma.ClassSessionWhereInput[] = [
+      ...(courseIds ? [{ courseId: { in: courseIds } }] : []),
+      ...(instructorIds ? [{ course: { instructorId: { in: instructorIds } } }] : []),
+      ...(studentIds ? [{ course: { enrollments: { some: { userId: { in: studentIds } } } } }] : []),
+    ];
+
     const where: Prisma.ClassSessionWhereInput = {
-      ...(courseId && { courseId }),
       ...((from || to) && { startsAt: { ...(from && { gte: from }), ...(to && { lt: to }) } }),
-      ...(q && {
-        OR: [
-          { location: { name: { contains: q, mode: "insensitive" } } },
-          { content: { contains: q, mode: "insensitive" } },
-          { homework: { contains: q, mode: "insensitive" } },
-        ],
-      }),
+      AND: [
+        ...(matches.length > 0 ? [{ OR: matches }] : []),
+        ...(q
+          ? [{
+              OR: [
+                { location: { name: { contains: q, mode: "insensitive" as const } } },
+                { content: { contains: q, mode: "insensitive" as const } },
+                { homework: { contains: q, mode: "insensitive" as const } },
+              ],
+            }]
+          : []),
+      ],
     };
 
     const findSessions = prisma.classSession.findMany({
