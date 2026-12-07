@@ -14,6 +14,18 @@
   margin-bottom: 0.5rem;
 }
 
+/* Toolbar buttons as tall as the app's own (32px, e.g. "Add session"): a 24px line,
+   with 3px of padding and a 1px border above and below (default 0.4em padding, 38px). */
+.fc.fc .fc-button {
+  padding: 0.1875rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+/* The arrows' icon sits on the text baseline, which adds half a pixel. */
+.fc.fc .fc-button .fc-icon {
+  vertical-align: top;
+}
+
 /* Theme the toolbar buttons and today's column to match the app: white secondary
    buttons with a grey border (gray-300/gray-700, as the brand indigo is kept for
    primary actions such as "Add session"), an indigo pressed state, and a pale indigo
@@ -35,6 +47,25 @@
 .fc.fc .fc-button-primary:not(:disabled):active:focus,
 .fc.fc .fc-button-primary:not(:disabled).fc-button-active:focus {
   box-shadow: 0 0 0 0.2rem rgb(99 102 241 / 0.4); /* indigo-500 */
+}
+
+/* Squash the time grid to half its default height (a 15-minute slot is 1.5em, about
+   24px), so more of the day fits without scrolling: with borders, an hour is about 54px
+   rather than 98px. The hour labels (slotLabelInterval) get a line no taller than one
+   slot, so they don't stretch the row they sit in, and they sit on the hour's line
+   rather than mid-slot. The slot's own
+   line height matters too: the library fills empty slots with a space, whose line
+   would otherwise keep the row at the page's 24px. */
+.fc.fc .fc-timegrid-slot {
+  height: 0.75rem;
+  line-height: 0.75rem;
+}
+.fc.fc .fc-timegrid-slot-label {
+  vertical-align: top;
+}
+.fc.fc .fc-timegrid-slot-label-cushion {
+  font-size: 0.75rem;
+  line-height: 0.75rem;
 }
 
 /* The "+N more" popover lists every hidden session and isn't height-limited, so with
