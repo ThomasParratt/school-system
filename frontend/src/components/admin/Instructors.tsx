@@ -17,7 +17,7 @@ const EMPTY_USER: UserForm = {
     comments: ""
 }
 
-export default function Instructors({ token, refreshUsers, variant = "full" }: UsersProps) {
+export default function Instructors({ token, refreshUsers, variant = "full", selection }: UsersProps) {
     const [editForm, setEditForm] = useState<UserForm>({});
     const [addForm, setAddForm] = useState<UserForm>({});
     const [add, setAdd] = useState(false);
@@ -166,6 +166,7 @@ export default function Instructors({ token, refreshUsers, variant = "full" }: U
                     }}
                     onDelete={handleDeleteUser}
                     dense={variant === "compact"}
+                    selection={variant === "compact" ? selection : undefined}
                 />
             </div>
             {variant === "full" && pager}

@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { Course, MyCoursesProps } from "../../types";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import ScrollArea from "../ScrollArea";
+import FilterRow from "../FilterRow";
 
-export default function MyCourses({ courses }: MyCoursesProps) {
+export default function MyCourses({ courses, selection }: MyCoursesProps) {
     const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
     useEscapeKey(selectedCourse !== null, () => setSelectedCourse(null));
 
@@ -15,17 +16,13 @@ export default function MyCourses({ courses }: MyCoursesProps) {
             <ScrollArea>
                 <ol>
                     {courses.map(course => (
-                        <li key={course.id} className="mb-1">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedCourse(course)}
-                                className="w-full text-left px-2 py-1 rounded cursor-pointer hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
-                            >
-                                <span className="block truncate" title={`${course.title} ${course.level}`}>
-                                    {course.title} {course.level}
-                                </span>
-                            </button>
-                        </li>
+                        <FilterRow
+                            key={course.id}
+                            label={`${course.title} ${course.level}`}
+                            pressed={selection.isSelected(course.id)}
+                            onToggle={() => selection.toggle(course.id)}
+                            onDetails={() => setSelectedCourse(course)}
+                        />
                     ))}
                 </ol>
             </ScrollArea>

@@ -24,10 +24,27 @@ import AttendanceFields from "../AttendanceFields";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
+/** Which sessions the calendar shows: those matching any of the IDs, or all of them when there are none. */
+export type SessionFilter = {
+  courseIds: number[];
+  instructorIds: number[];
+  studentIds: number[];
+};
+
 type CalendarProps = {
   token: string | null;
   courses: Course[];
+  filter: SessionFilter;
+  /** The course "Add session" adds to: set when the filter is that one course alone. */
+  addCourseId: number | null;
+  /** The course dropdown: a course narrows the filter to it alone, null clears it. */
+  onChooseCourse: (courseId: number | null) => void;
+  /** Shown under the heading, e.g. what the filter shows and a way to clear it. */
+  filterBar?: React.ReactNode;
 };
+
+const NO_COURSE_MESSAGE =
+  "Cannot add session. Choose a course from the drop down menu, or select only that course in the Courses box.";
 
 /** A session is one 45-minute lesson, or two back to back. */
 const LESSON_MINUTES = 45;
@@ -56,9 +73,11 @@ function toLocalInput(date: Date): string {
 /** The body flag that saves despite a schedule conflict, once the admin has agreed. */
 const override = (ignoreConflicts: boolean) => (ignoreConflicts ? { ignoreConflicts: true } : {});
 
-export default function Calendar({ token, courses }: CalendarProps) {
+export default function Calendar({ token, courses, filter, addCourseId, onChooseCourse, filterBar }: CalendarProps) {
   const [events, setEvents] = useState<EventInput[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState("");
+  // A key rather than the object, so a filter rebuilt with the same IDs doesn't refetch.
+  const filterKey = JSON.stringify(filter);
+  const filtered = filter.courseIds.length + filter.instructorIds.length + filter.studentIds.length > 0;
   const [clickedSession, setClickedSession] = useState<Session | null>(null);
   const [clickedEventId, setClickedEventId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<Partial<Session>>({});
@@ -100,8 +119,8 @@ export default function Calendar({ token, courses }: CalendarProps) {
 
   async function handleAddSession() {
       if (!token || !addForm) return;
-      if (Number(selectedCourseId) === 0) {
-        alert("Cannot add session. Choose a course from the drop down menu.");
+      if (addCourseId === null) {
+        alert(NO_COURSE_MESSAGE);
         return;
       }
 
@@ -114,7 +133,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
       }
 
       const saved = await saveWithScheduleCheck(
-          ignore => addCourseSession(token, Number(selectedCourseId), {
+          ignore => addCourseSession(token, addCourseId, {
             locationId: addForm.locationId!,
             roomId: addForm.roomId ?? null,
             online: addForm.online ?? false,
@@ -130,8 +149,8 @@ export default function Calendar({ token, courses }: CalendarProps) {
   }
 
   const handleOpenAddModal = () => {
-      if (!selectedCourseId) {
-          alert("Cannot add session. Choose a course from the drop down menu.");
+      if (addCourseId === null) {
+          alert(NO_COURSE_MESSAGE);
           return;
       }
 
@@ -154,13 +173,16 @@ export default function Calendar({ token, courses }: CalendarProps) {
   const loadSessions = useCallback(async (): Promise<EventInput[]> => {
       if (!token || !range) return [];
 
-      const courseId = Number(selectedCourseId);
+      const { courseIds, instructorIds, studentIds } = JSON.parse(filterKey) as SessionFilter;
 
       try {
+          // An empty list is left out of the query, so no filter fetches every session.
           const data: CalendarSession[] = await getAllSessions(token, {
               from: range.from,
               to: range.to,
-              ...(courseId ? { courseId } : {}),
+              courseId: courseIds,
+              instructorId: instructorIds,
+              studentId: studentIds,
           });
 
           return data.map((session: CalendarSession) =>
@@ -170,7 +192,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
           console.error("Failed to load sessions:", error);
           return [];
       }
-  }, [token, range, selectedCourseId, getCourse]);
+  }, [token, range, filterKey, getCourse]);
 
 
   useEffect(() => {
@@ -196,8 +218,8 @@ export default function Calendar({ token, courses }: CalendarProps) {
   const handleSelect = (info: DateSelectArg) => {
     info.view.calendar.unselect();
 
-    if (Number(selectedCourseId) === 0) {
-      alert("Cannot add session. Choose a course from the drop down menu.");
+    if (addCourseId === null) {
+      alert(NO_COURSE_MESSAGE);
       return;
     }
 
@@ -308,18 +330,24 @@ export default function Calendar({ token, courses }: CalendarProps) {
         <h1 className="text-xl font-bold">Sessions</h1>
 
         <div className="flex items-center gap-2">
-          {selectedCourseId && (
+          {addCourseId !== null && (
             <span
               aria-hidden="true"
               className="h-3 w-3 shrink-0 rounded-full"
-              style={{ backgroundColor: languageColour(getCourse(Number(selectedCourseId))?.language) }}
+              style={{ backgroundColor: languageColour(getCourse(addCourseId)?.language) }}
             />
           )}
+          {/* In step with the boxes' selection: it shows a course when that course is all
+              that's selected, and choosing one replaces the selection. */}
           <select
-            value={selectedCourseId}
-            onChange={(e) => setSelectedCourseId(e.target.value)}
+            aria-label="Course"
+            value={addCourseId !== null ? String(addCourseId) : filtered ? "selection" : ""}
+            onChange={(e) => onChooseCourse(e.target.value ? Number(e.target.value) : null)}
             className="w-64 rounded border border-gray-200 p-1"
           >
+            {filtered && addCourseId === null && (
+              <option value="selection" disabled>Selected in the boxes</option>
+            )}
             <option value="">All courses</option>
             {courses.map((course: Course) => (
               <option key={course.id} value={course.id}>
@@ -335,6 +363,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
           </button>
         </div>
       </div>
+      {filterBar}
       <div className="min-h-0 flex-1">
         <FullCalendar
           ref={calendarRef}
@@ -349,7 +378,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
           eventDrop={handleEventDrop}
           eventResize={handleEventResize}
         />
-        {selectedCourseId && (<CrudModal
+        {addCourseId !== null && (<CrudModal
             open={!!add}
             onClose={() => setAdd(false)}
             onSave={() =>
@@ -357,7 +386,7 @@ export default function Calendar({ token, courses }: CalendarProps) {
             }
         >
             <h2 className="text-lg font-bold mb-4">
-                {getCourseTitle(Number(selectedCourseId))}
+                {getCourseTitle(addCourseId)}
             </h2>
             <SessionPlaceFields
                 locations={locations}

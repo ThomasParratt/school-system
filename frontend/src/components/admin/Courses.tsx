@@ -21,7 +21,7 @@ const EMPTY_COURSE: CourseForm = {
     material: ""
 }
 
-export default function Courses({ token, users, refreshCourses, variant = "full" }: CoursesProps) {
+export default function Courses({ token, users, refreshCourses, variant = "full", selection }: CoursesProps) {
     const [editForm, setEditForm] = useState<CourseForm>({});
     const [selectedUserId, setSelectedUserId] = useState("");
     const [addForm, setAddForm] = useState<CourseForm>({});
@@ -247,6 +247,7 @@ export default function Courses({ token, users, refreshCourses, variant = "full"
                     }}
                     onDelete={handleDeleteCourse}
                     dense={variant === "compact"}
+                    selection={variant === "compact" ? selection : undefined}
                 />
             </div>
             {variant === "full" && pager}

@@ -19,6 +19,16 @@ export function pageMeta({ page, limit }: PageArgs, total: number) {
   return { total, page, limit };
 }
 
+/**
+ * A repeatable integer query param (id=1&id=2) as a list, or undefined when it is
+ * missing. One value may arrive bare rather than in an array.
+ */
+export function queryIntList(value: unknown): number[] | undefined {
+  const values = Array.isArray(value) ? value : [value];
+  const ints = values.map(queryInt).filter((n): n is number => n !== undefined);
+  return ints.length > 0 ? ints : undefined;
+}
+
 /** A query string param, or undefined when it is missing or empty. */
 export function queryString(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;

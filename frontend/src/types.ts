@@ -1,4 +1,5 @@
 import type { components, paths } from "./api/schema";
+import type { RowToggle } from "./lib/calendarFilter";
 
 // ---------------------------------------------------------------------------
 // API shapes. These come from backend/openapi.yaml through src/api/schema.d.ts,
@@ -10,6 +11,8 @@ type Schemas = components["schemas"];
 export type Language = Schemas["Language"];
 export type Level = Schemas["Level"];
 export type User = Schemas["User"];
+/** A student as GET /users/me/students lists them, with their courses among the instructor's. */
+export type MyStudent = Schemas["MyStudent"];
 /** The signed-in user, as login and a password change answer it. */
 export type AuthUser = Schemas["AuthSession"]["user"];
 export type Role = User["role"];
@@ -108,6 +111,8 @@ export type ListVariant = "compact" | "full";
 /** Layout props shared by the admin lists. */
 export type ListLayoutProps = {
     variant?: ListVariant;
+    /** On the dashboard, makes the rows toggle the calendar filter. */
+    selection?: RowToggle;
 }
 
 export type CoursesProps = ListLayoutProps & {
@@ -119,6 +124,8 @@ export type CoursesProps = ListLayoutProps & {
 export type MyCoursesProps = {
     token: string | null;
     courses: Course[];
+    /** Makes the rows toggle the dashboard's calendar filter. */
+    selection: RowToggle;
 }
 
 export type UsersProps = ListLayoutProps & {
@@ -129,8 +136,10 @@ export type UsersProps = ListLayoutProps & {
 
 export type MyStudentsProps = {
     token: string | null;
-    users: User[];
+    users: MyStudent[];
     courses: Course[];
+    /** Makes the rows toggle the dashboard's calendar filter. */
+    selection: RowToggle;
 }
 
 export type CalendarProps = {

@@ -377,6 +377,7 @@ router.get("/me/students", requireAuth, requireRole("instructor"), async (req, r
         },
       },
       select: {
+        courseId: true,
         user: {
           select: {
             id: true,
@@ -390,17 +391,19 @@ router.get("/me/students", requireAuth, requireRole("instructor"), async (req, r
           },
         },
       },
+      orderBy: { courseId: "asc" },
     });
 
-    // Extract unique users
-    const studentsById: Record<number, any> = {};
+    // One entry per student, with the instructor's courses they're enrolled in.
+    type Student = (typeof enrollments)[number]["user"] & { courseIds: number[] };
+    const studentsById = new Map<number, Student>();
     for (const e of enrollments) {
-      if (e.user && !studentsById[e.user.id]) {
-        studentsById[e.user.id] = e.user;
-      }
+      const student = studentsById.get(e.user.id) ?? { ...e.user, courseIds: [] };
+      student.courseIds.push(e.courseId);
+      studentsById.set(e.user.id, student);
     }
 
-    const students = Object.values(studentsById).sort(byName);
+    const students = [...studentsById.values()].sort(byName);
 
     return res.status(200).json({ data: students });
   } catch (err) {

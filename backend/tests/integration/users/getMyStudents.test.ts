@@ -50,6 +50,26 @@ describe("GET /users/me/students", () => {
     expect(res).toSatisfyApiSpec();
   });
 
+  it("lists each student's courses among the instructor's own", async () => {
+    // student2 is also in another instructor's course, which isn't listed.
+    const otherCourse = await createCourse();
+    await createEnrollment({ userId: student2.id, courseId: otherCourse.id });
+
+    const login = await request(app)
+      .post("/auth/login")
+      .send({ email: instructor.email, password: "password" });
+
+    const res = await request(app)
+      .get(`/users/me/students`)
+      .set("Authorization", `Bearer ${login.body.data.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res).toSatisfyApiSpec();
+    const courseIdsOf = (id: number) => res.body.data.find((s: any) => s.id === id).courseIds;
+    expect(courseIdsOf(student1.id)).toEqual([courseA.id, courseB.id].sort((a, b) => a - b));
+    expect(courseIdsOf(student2.id)).toEqual([courseB.id]);
+  });
+
   it("rejects non-instructors", async () => {
     const studentLogin = await request(app)
       .post("/auth/login")

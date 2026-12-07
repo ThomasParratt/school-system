@@ -19,7 +19,7 @@ const EMPTY_USER: UserForm = {
     comments: ""
 }
 
-export default function Students({ token, courses, refreshUsers, variant = "full" }: UsersProps) {
+export default function Students({ token, courses, refreshUsers, variant = "full", selection }: UsersProps) {
     const [editForm, setEditForm] = useState<UserForm>({});
     const [selectedCourseId, setSelectedCourseId] = useState("");
     const [addForm, setAddForm] = useState<UserForm>({});
@@ -196,6 +196,7 @@ export default function Students({ token, courses, refreshUsers, variant = "full
                     }}
                     onDelete={handleDeleteUser}
                     dense={variant === "compact"}
+                    selection={variant === "compact" ? selection : undefined}
                 />
             </div>
             {variant === "full" && pager}
