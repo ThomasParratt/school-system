@@ -14,6 +14,18 @@
   margin-bottom: 0.5rem;
 }
 
+/* Toolbar buttons as tall as the app's own (32px, e.g. "Add session"): a 24px line,
+   with 3px of padding and a 1px border above and below (default 0.4em padding, 38px). */
+.fc.fc .fc-button {
+  padding: 0.1875rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+/* The arrows' icon sits on the text baseline, which adds half a pixel. */
+.fc.fc .fc-button .fc-icon {
+  vertical-align: top;
+}
+
 /* Theme the toolbar buttons and today's column to match the app: white secondary
    buttons with a grey border (gray-300/gray-700, as the brand indigo is kept for
    primary actions such as "Add session"), an indigo pressed state, and a pale indigo
