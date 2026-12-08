@@ -12,7 +12,7 @@ import { getAllCourses } from "../../services/courseService";
 import type { User, Course } from "../../types";
 import { useState, useEffect } from "react";
 import { useAdminTab } from "./adminTabs";
-import { idsOf, rowToggle, useCalendarFilter, type FilterKey } from "../../lib/calendarFilter";
+import { filterGroups, idsOf, rowToggle, useCalendarFilter, type FilterKey } from "../../lib/calendarFilter";
 import CalendarFilterBar from "../CalendarFilterBar";
 
 export default function AdminDash() {
@@ -110,7 +110,9 @@ export default function AdminDash() {
               onChooseCourse={(courseId) =>
                 filter.setSelected(courseId === null ? [] : [{ kind: "course", id: courseId }])
               }
-              filterBar={<CalendarFilterBar labels={selected.map(key => labelOf(key)!)} onClear={filter.clear} />}
+              filterBar={(empty) => (
+                <CalendarFilterBar groups={filterGroups(selected, labelOf)} empty={empty} emptyInView onClear={filter.clear} />
+              )}
             />
           </div>
         </div>
