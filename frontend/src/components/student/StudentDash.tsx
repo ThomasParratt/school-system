@@ -5,7 +5,7 @@ import { getUserCourses, getUserSessions } from "../../services/userService";
 import MyCourses from "./MyCourses";
 import MyCalendar from "./MyCalendar";
 import MyLessons from "./MyLessons";
-import { rowToggle, useCalendarFilter } from "../../lib/calendarFilter";
+import { filterGroups, rowToggle, useCalendarFilter } from "../../lib/calendarFilter";
 import CalendarFilterBar from "../CalendarFilterBar";
 
 export default function StudentDash() {
@@ -57,7 +57,14 @@ export default function StudentDash() {
 
       {/* Main Calendar */}
       <div className="flex-[3] min-h-0 h-full bg-gray-100 rounded-xl p-4 flex flex-col text-left">
-        <CalendarFilterBar labels={selectedCourses.map(c => `${c.title} ${c.level}`)} onClear={filter.clear} />
+        <CalendarFilterBar
+          groups={filterGroups(selectedCourses.map(c => ({ kind: "course", id: c.id })), key => {
+            const course = courses.find(c => c.id === key.id);
+            return course && `${course.title} ${course.level}`;
+          })}
+          empty={calendarSessions.length === 0}
+          onClear={filter.clear}
+        />
         <MyCalendar token={token} courses={courses} sessions={calendarSessions} />
       </div>
     </div>

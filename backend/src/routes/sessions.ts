@@ -27,8 +27,8 @@ router.get("/", requireAuth, requireRole("admin"), async (req, res) => {
       return errorResponse(res, 400, "to must be after from");
     }
 
-    // The course, instructor and student filters widen each other: a session that
-    // matches any of them is listed.
+    // Each filter narrows the list: a session must match every one given. Several IDs
+    // in one filter widen it, so a session matching any of them passes that filter.
     const matches: Prisma.ClassSessionWhereInput[] = [
       ...(courseIds ? [{ courseId: { in: courseIds } }] : []),
       ...(instructorIds ? [{ course: { instructorId: { in: instructorIds } } }] : []),
@@ -38,7 +38,7 @@ router.get("/", requireAuth, requireRole("admin"), async (req, res) => {
     const where: Prisma.ClassSessionWhereInput = {
       ...((from || to) && { startsAt: { ...(from && { gte: from }), ...(to && { lt: to }) } }),
       AND: [
-        ...(matches.length > 0 ? [{ OR: matches }] : []),
+        ...matches,
         ...(q
           ? [{
               OR: [

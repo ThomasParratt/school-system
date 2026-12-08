@@ -9,7 +9,7 @@ import MyStudents from "./MyStudents";
 import RoomSchedule from "../rooms/RoomSchedule";
 import { ROOM_SCHEDULE_PANEL } from "../rooms/roomSchedulePanel";
 import { useInstructorTab } from "./instructorTabs";
-import { rowToggle, useCalendarFilter, type FilterKey } from "../../lib/calendarFilter";
+import { allowedCourseIds, filterGroups, rowToggle, useCalendarFilter, type FilterKey } from "../../lib/calendarFilter";
 import CalendarFilterBar from "../CalendarFilterBar";
 
 export default function InstructorDash() {
@@ -50,24 +50,31 @@ export default function InstructorDash() {
   // The tabs themselves are in the page header (InstructorTabs).
   const [tab] = useInstructorTab();
 
-  // Rows selected in My Students and My Courses narrow the calendar (not My Lessons) to
-  // the sessions of the selected courses and of the selected students' courses.
+  // Rows selected in My Students and My Courses narrow the calendar (not My Lessons).
+  // Rows in one box widen each other; the two boxes narrow each other, so a student
+  // and a course show that course's sessions if the student is enrolled in it.
   const filter = useCalendarFilter();
-  const find = (key: FilterKey) =>
-    key.kind === "course"
-      ? courses.find(c => c.id === key.id)
-      : users.find(u => u.id === key.id);
-  const selected = filter.selected.flatMap(key => {
-    const row = find(key);
-    if (!row) return [];
-    return "courseIds" in row
-      ? [{ label: `${row.secondName}, ${row.firstName}`, courseIds: row.courseIds }]
-      : [{ label: `${row.title} ${row.level}`, courseIds: [row.id] }];
-  });
-  const shownCourseIds = new Set(selected.flatMap(row => row.courseIds));
-  const calendarSessions = selected.length > 0
-    ? sessions.filter(session => shownCourseIds.has(session.courseId))
+  const selectedStudents = filter.selected.flatMap(key =>
+    key.kind === "student" ? users.filter(u => u.id === key.id) : []
+  );
+  const selectedCourses = filter.selected.flatMap(key =>
+    key.kind === "course" ? courses.filter(c => c.id === key.id) : []
+  );
+  const allowed = allowedCourseIds([
+    ...(selectedStudents.length > 0 ? [selectedStudents.flatMap(u => u.courseIds)] : []),
+    ...(selectedCourses.length > 0 ? [selectedCourses.map(c => c.id)] : []),
+  ]);
+  const calendarSessions = allowed
+    ? sessions.filter(session => allowed.has(session.courseId))
     : sessions;
+  const groups = filterGroups(filter.selected, (key: FilterKey) => {
+    if (key.kind === "course") {
+      const course = selectedCourses.find(c => c.id === key.id);
+      return course && `${course.title} ${course.level}`;
+    }
+    const user = selectedStudents.find(u => u.id === key.id);
+    return user && `${user.secondName}, ${user.firstName}`;
+  });
 
   if (tab === "rooms") {
     return (
@@ -99,7 +106,7 @@ export default function InstructorDash() {
 
       {/* Main Calendar */}
       <div className="flex-[3] min-h-0 h-full bg-gray-100 rounded-xl p-4 flex flex-col text-left">
-        <CalendarFilterBar labels={selected.map(row => row.label)} onClear={filter.clear} />
+        <CalendarFilterBar groups={groups} empty={allowed !== null && calendarSessions.length === 0} onClear={filter.clear} />
         <MyCalendar token={token} courses={courses} sessions={calendarSessions} refreshSessions={fetchSessions} />
       </div>
     </div>

@@ -2126,7 +2126,7 @@ export interface paths {
         };
         /**
          * List sessions, a page at a time
-         * @description Ordered by start time. q matches the location's name, content or homework. from and to pick sessions by when they start: from is included and to is not, so a calendar can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise). courseId, instructorId and studentId each take one ID or several (courseId=1&courseId=2). Given together, they list the sessions that match any of them.
+         * @description Ordered by start time. q matches the location's name, content or homework. from and to pick sessions by when they start: from is included and to is not, so a calendar can pass the range it shows. to must be after from (VALIDATION_ERROR otherwise). courseId, instructorId and studentId each take one ID or several (courseId=1&courseId=2). Several IDs in one filter list the sessions that match any of them; filters given together list only the sessions that match every filter.
          */
         get: {
             parameters: {

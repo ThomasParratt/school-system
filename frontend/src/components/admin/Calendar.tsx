@@ -24,7 +24,10 @@ import AttendanceFields from "../AttendanceFields";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
-/** Which sessions the calendar shows: those matching any of the IDs, or all of them when there are none. */
+/**
+ * Which sessions the calendar shows: those matching every non-empty list (and any ID
+ * within it), or all of them when every list is empty.
+ */
 export type SessionFilter = {
   courseIds: number[];
   instructorIds: number[];
@@ -39,8 +42,11 @@ type CalendarProps = {
   addCourseId: number | null;
   /** The course dropdown: a course narrows the filter to it alone, null clears it. */
   onChooseCourse: (courseId: number | null) => void;
-  /** Shown under the heading, e.g. what the filter shows and a way to clear it. */
-  filterBar?: React.ReactNode;
+  /**
+   * Shown under the heading, e.g. what the filter shows and a way to clear it. Told
+   * whether the filter leaves no sessions in the dates shown.
+   */
+  filterBar?: (empty: boolean) => React.ReactNode;
 };
 
 const NO_COURSE_MESSAGE =
@@ -363,7 +369,7 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
           </button>
         </div>
       </div>
-      {filterBar}
+      {filterBar?.(filtered && events.length === 0)}
       <div className="min-h-0 flex-1">
         <FullCalendar
           ref={calendarRef}
