@@ -3,6 +3,10 @@ import type { Unavailability, UnavailabilityStatus } from "../../types";
 import { decideUnavailability, getUnavailability } from "../../services/unavailabilityService";
 import { ApiError } from "../../services/http";
 import { showError } from "../../lib/errors";
+import { describeRepeat, formatSpan } from "../../lib/unavailability";
+import { isBlank } from "../../lib/validation";
+import { notifyUnavailabilityChanged } from "../../hooks/usePendingUnavailabilityCount";
+import CrudModal from "./CrudModal";
 
 const FILTERS: { value: UnavailabilityStatus | ""; label: string }[] = [
     { value: "pending", label: "Awaiting approval" },
@@ -17,26 +21,12 @@ const STATUS_LABEL: Record<UnavailabilityStatus, string> = {
     rejected: "Rejected",
 };
 
-const DAY: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", year: "numeric" };
-const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hour12: false };
-
-/** e.g. "Mon 7 Dec 2026, 12:00–15:00", or "Mon 7 Dec 2026, 12:00 – Wed 9 Dec 2026, 09:00". */
-function formatSpan(startsAt: string, endsAt: string): string {
-    const start = new Date(startsAt);
-    const end = new Date(endsAt);
-    const startDay = start.toLocaleDateString([], DAY);
-    const endDay = end.toLocaleDateString([], DAY);
-    const startTime = start.toLocaleTimeString([], TIME);
-    const endTime = end.toLocaleTimeString([], TIME);
-    return startDay === endDay
-        ? `${startDay}, ${startTime}–${endTime}`
-        : `${startDay}, ${startTime} – ${endDay}, ${endTime}`;
-}
-
 /** Instructors' requests to be unavailable, for an admin to approve or reject. Past ones are left out. */
 export default function UnavailabilityRequests({ token }: { token: string | null }) {
     const [status, setStatus] = useState<UnavailabilityStatus | "">("pending");
     const [rows, setRows] = useState<Unavailability[]>([]);
+    // The request being rejected, and the reason the instructor will be shown.
+    const [rejecting, setRejecting] = useState<{ id: number; reason: string } | null>(null);
 
     const fetchRows = useCallback(async (): Promise<Unavailability[]> => {
         if (!token) return [];
@@ -59,10 +49,27 @@ export default function UnavailabilityRequests({ token }: { token: string | null
         };
     }, [fetchRows]);
 
-    async function decide(id: number, decision: "approved" | "rejected") {
+    async function reject() {
+        if (!token || !rejecting) return;
+        if (isBlank(rejecting.reason)) {
+            alert("Tell the instructor why it is rejected.");
+            return;
+        }
+        try {
+            await decideUnavailability(token, rejecting.id, { status: "rejected", reason: rejecting.reason.trim() });
+        } catch (err) {
+            showError(err);
+            return;
+        }
+        setRejecting(null);
+        notifyUnavailabilityChanged();
+        setRows(await fetchRows());
+    }
+
+    async function approve(id: number) {
         if (!token) return;
         try {
-            await decideUnavailability(token, id, { status: decision });
+            await decideUnavailability(token, id, { status: "approved" });
         } catch (err) {
             // The instructor already teaches in the time: the admin may approve anyway.
             if (!(err instanceof ApiError && err.code === "SESSIONS_DURING_UNAVAILABILITY")) {
@@ -71,12 +78,13 @@ export default function UnavailabilityRequests({ token }: { token: string | null
             }
             if (!confirm(`${err.message}\n\nApprove anyway? Those sessions stay where they are.`)) return;
             try {
-                await decideUnavailability(token, id, { status: decision, ignoreConflicts: true });
+                await decideUnavailability(token, id, { status: "approved", ignoreConflicts: true });
             } catch (retryErr) {
                 showError(retryErr);
                 return;
             }
         }
+        notifyUnavailabilityChanged();
         setRows(await fetchRows());
     }
 
@@ -118,15 +126,21 @@ export default function UnavailabilityRequests({ token }: { token: string | null
                             {rows.map(row => (
                                 <tr key={row.id} className="odd:bg-white/60 hover:bg-indigo-50 align-top">
                                     <td className={`${cell} truncate`}>{row.instructor.secondName}, {row.instructor.firstName}</td>
-                                    <td className={cell}>{formatSpan(row.startsAt, row.endsAt)}</td>
+                                    <td className={cell}>
+                                        {formatSpan(new Date(row.startsAt), new Date(row.endsAt))}
+                                        {describeRepeat(row) && <div className="text-sm text-gray-600">{describeRepeat(row)}</div>}
+                                    </td>
                                     <td className={`${cell} break-words`}>{row.reason ?? ""}</td>
-                                    <td className={cell}>{STATUS_LABEL[row.status]}</td>
+                                    <td className={cell}>
+                                        {STATUS_LABEL[row.status]}
+                                        {row.rejectionReason && <div className="text-sm text-gray-600 break-words">{row.rejectionReason}</div>}
+                                    </td>
                                     <td className="px-2 py-1.5">
                                         <div className="flex justify-end gap-2">
                                             <button
                                                 type="button"
                                                 disabled={row.status === "approved"}
-                                                onClick={() => void decide(row.id, "approved")}
+                                                onClick={() => void approve(row.id)}
                                                 className={`${button} bg-indigo-600 text-white hover:bg-indigo-400`}
                                             >
                                                 Approve
@@ -134,7 +148,7 @@ export default function UnavailabilityRequests({ token }: { token: string | null
                                             <button
                                                 type="button"
                                                 disabled={row.status === "rejected"}
-                                                onClick={() => void decide(row.id, "rejected")}
+                                                onClick={() => setRejecting({ id: row.id, reason: "" })}
                                                 className={`${button} bg-red-600 text-white hover:bg-red-400`}
                                             >
                                                 Reject
@@ -147,6 +161,18 @@ export default function UnavailabilityRequests({ token }: { token: string | null
                     </table>
                 )}
             </div>
+            <CrudModal open={rejecting !== null} onClose={() => setRejecting(null)} onSave={() => void reject()} saveLabel="Reject">
+                <h2 className="text-lg font-bold mb-1">Reject time off</h2>
+                <p className="text-sm text-gray-600 mb-4">The instructor is shown this reason.</p>
+                <textarea
+                    aria-label="Reason"
+                    autoFocus
+                    maxLength={500}
+                    value={rejecting?.reason ?? ""}
+                    onChange={(e) => setRejecting(prev => prev && { ...prev, reason: e.target.value })}
+                    className="border border-gray-200 rounded p-1 w-full h-24"
+                />
+            </CrudModal>
         </div>
     );
 }

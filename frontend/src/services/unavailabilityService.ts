@@ -3,6 +3,7 @@ import type {
     UnavailabilityDecision,
     UnavailabilityQuery,
     UnavailabilityRequestBody,
+    UnblockBody,
 } from "../types";
 import { apiFetch } from "./http";
 import { toQueryString } from "./query";
@@ -20,11 +21,29 @@ export function requestUnavailability(
     return apiFetch("/users/me/unavailability", { method: "POST", token, body });
 }
 
-export function withdrawUnavailability(
+/** Removes a whole block. */
+export function removeUnavailability(
     token: string | null,
     id: number
 ): Promise<ApiResponse<"/users/me/unavailability/{id}", "delete">> {
     return apiFetch(`/users/me/unavailability/${id}`, { method: "DELETE", token });
+}
+
+/** Frees one occurrence, or it and those after it. Answers null when nothing of the block is left. */
+export function unblockUnavailability(
+    token: string | null,
+    id: number,
+    body: UnblockBody
+): Promise<ApiResponse<"/users/me/unavailability/{id}/unblock", "post">> {
+    return apiFetch(`/users/me/unavailability/${id}/unblock`, { method: "POST", token, body });
+}
+
+/** Dismisses the notice that a request was rejected. */
+export function acknowledgeRejection(
+    token: string | null,
+    id: number
+): Promise<ApiResponse<"/users/me/unavailability/{id}/acknowledge", "post">> {
+    return apiFetch(`/users/me/unavailability/${id}/acknowledge`, { method: "POST", token });
 }
 
 /** Instructors' requests, for admins. Not paged. */
@@ -33,6 +52,11 @@ export function getUnavailability(
     query: UnavailabilityQuery = {}
 ): Promise<ApiResponse<"/unavailability", "get">> {
     return apiFetch(`/unavailability${toQueryString(query)}`, { token });
+}
+
+/** Requests awaiting a decision, for the badge on the Unavailability tab. */
+export function getPendingUnavailabilityCount(token: string | null): Promise<ApiResponse<"/unavailability/pending-count", "get">> {
+    return apiFetch("/unavailability/pending-count", { token });
 }
 
 export function decideUnavailability(

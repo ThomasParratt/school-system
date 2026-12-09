@@ -4,10 +4,12 @@ type Props<Id extends string> = {
   tabs: readonly TabDef<Id>[];
   tab: Id;
   onOpen: (tab: Id) => void;
+  /** A count shown next to a tab's label, e.g. requests awaiting a decision. */
+  badges?: Partial<Record<Id, { count: number; label: string } | undefined>>;
 };
 
 /** A dashboard's tabs, shown in the page header. */
-export default function HeaderTabs<Id extends string>({ tabs, tab, onOpen }: Props<Id>) {
+export default function HeaderTabs<Id extends string>({ tabs, tab, onOpen, badges }: Props<Id>) {
   return (
     <nav className="flex gap-1" role="tablist">
       {tabs.map(t => (
@@ -24,6 +26,15 @@ export default function HeaderTabs<Id extends string>({ tabs, tab, onOpen }: Pro
           }`}
         >
           {t.label}
+          {badges?.[t.id] && (
+            <span
+              title={badges[t.id]!.label}
+              className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
+            >
+              {badges[t.id]!.count}
+              <span className="sr-only">: {badges[t.id]!.label}</span>
+            </span>
+          )}
         </button>
       ))}
     </nav>

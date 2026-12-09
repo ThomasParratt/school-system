@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
-import type { DateSelectArg, EventInput, EventClickArg } from "@fullcalendar/core";
-import { BASE_CALENDAR_OPTIONS, sessionToEvent, toLocalInput, unavailabilityIdOf, unavailabilityToEvent } from "../../lib/calendar";
+import type { DateSelectArg, DatesSetArg, EventInput, EventClickArg } from "@fullcalendar/core";
+import { BASE_CALENDAR_OPTIONS, sessionToEvent, unavailabilityOf, unavailabilityToEvents } from "../../lib/calendar";
 import type { Course, Session, CalendarProps } from "../../types";
 import { getMySession, updateSession } from "../../services/sessionService";
 import CrudModal from "../admin/CrudModal";
@@ -13,44 +13,29 @@ import SessionPlaceFields from "../SessionPlaceFields";
 import { useRooms } from "../../hooks/useRooms";
 import { useAttendance } from "../../hooks/useAttendance";
 import AttendanceFields from "../AttendanceFields";
-import type { Unavailability } from "../../types";
-import { getMyUnavailability, requestUnavailability, withdrawUnavailability } from "../../services/unavailabilityService";
-import { isBlank } from "../../lib/validation";
-
-/** The time-off form; the times are datetime-local values, in the browser's time zone. */
-type UnavailableForm = { startsAt: string; endsAt: string; reason: string };
+import { RejectionNotices, TimeOffDetails, TimeOffForm } from "./TimeOff";
+import { newDraft, useMyUnavailability, type TimeOffDraft } from "../../hooks/useMyUnavailability";
 
 type CalendarSession = Pick<Session, "id" | "courseId" | "location" | "room" | "online" | "startsAt" | "endsAt"> & { title?: string };
 
 export default function MyCalendar({ token, courses, sessions, refreshSessions }: CalendarProps) {
   // The instructor's time off, whatever its status, so they see what is still pending.
-  const [unavailability, setUnavailability] = useState<Unavailability[]>([]);
-  const [unavailableForm, setUnavailableForm] = useState<UnavailableForm | null>(null);
+  const unavailability = useMyUnavailability(token);
+  const [draft, setDraft] = useState<TimeOffDraft | null>(null);
+  const [clickedBlock, setClickedBlock] = useState<{ id: number; occurrence: string } | null>(null);
 
-  const fetchUnavailability = useCallback(async (): Promise<Unavailability[]> => {
-      if (!token) return [];
-      try {
-          return (await getMyUnavailability(token)).data;
-      } catch (err) {
-          console.error("Failed to load unavailability", err);
-          return [];
-      }
-  }, [token]);
-  const loadUnavailability = async () => setUnavailability(await fetchUnavailability());
-
-  useEffect(() => {
-      let cancelled = false;
-      void fetchUnavailability().then(rows => {
-          if (!cancelled) setUnavailability(rows);
-      });
-      return () => {
-          cancelled = true;
-      };
-  }, [fetchUnavailability]);
+  // The dates shown, to lay out the occurrences of time off that repeats.
+  const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+  const handleDatesSet = useCallback((arg: DatesSetArg) => {
+      const next = { from: arg.start.getTime(), to: arg.end.getTime() };
+      setRange(prev => (prev?.from === next.from && prev.to === next.to ? prev : next));
+  }, []);
 
   const events = useMemo<EventInput[]>(
       () => [
-          ...unavailability.map(u => unavailabilityToEvent(u)),
+          ...(range
+              ? unavailability.rows.flatMap(u => unavailabilityToEvents(u, new Date(range.from), new Date(range.to)))
+              : []),
           ...sessions.map((session: CalendarSession) =>
               sessionToEvent(
                   session,
@@ -59,7 +44,7 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
               )
           ),
       ],
-      [courses, sessions, unavailability]
+      [courses, sessions, unavailability.rows, range]
   );
   const [clickedSession, setClickedSession] = useState<Session | null>(null)
   const [editForm, setEditForm] = useState<Partial<Session>>({});
@@ -90,57 +75,16 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
   /** Selecting a time range opens the time-off form for it. */
   const handleSelect = (info: DateSelectArg) => {
       info.view.calendar.unselect();
-      setUnavailableForm({ startsAt: toLocalInput(info.start), endsAt: toLocalInput(info.end), reason: "" });
+      setDraft(newDraft(info.start, info.end));
   };
-
-  async function handleRequestUnavailable() {
-      if (!token || !unavailableForm) return;
-      const startsAt = new Date(unavailableForm.startsAt);
-      const endsAt = new Date(unavailableForm.endsAt);
-      if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
-          alert("Enter when the time off starts and ends.");
-          return;
-      }
-      if (endsAt <= startsAt) {
-          alert("The end must be after the start.");
-          return;
-      }
-
-      try {
-          await requestUnavailability(token, {
-              startsAt: startsAt.toISOString(),
-              endsAt: endsAt.toISOString(),
-              reason: isBlank(unavailableForm.reason) ? null : unavailableForm.reason.trim(),
-          });
-      } catch (err) {
-          showError(err);
-          return;
-      }
-      setUnavailableForm(null);
-      await loadUnavailability();
-  }
-
-  async function handleWithdraw(id: number) {
-      const block = unavailability.find(u => u.id === id);
-      const question = block?.status === "approved"
-          ? "Withdraw this time off? Sessions can then be booked in it again."
-          : "Withdraw this request?";
-      if (!token || !confirm(question)) return;
-      try {
-          await withdrawUnavailability(token, id);
-      } catch (err) {
-          showError(err);
-      }
-      await loadUnavailability();
-  }
 
   const handleEventClick = async (clickInfo: EventClickArg) => {
       if (!token) return;
 
       const event = clickInfo.event;
-      const unavailabilityId = unavailabilityIdOf(event);
-      if (unavailabilityId !== null) {
-          await handleWithdraw(unavailabilityId);
+      const block = unavailabilityOf(event);
+      if (block) {
+          setClickedBlock(block);
           return;
       }
       let session;
@@ -163,17 +107,17 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
+      <RejectionNotices token={token} rows={unavailability.rows} onChanged={unavailability.reload} />
       <div className="flex items-center justify-between gap-2 mb-2">
         <p className="text-sm text-gray-600">
-          Select a time, or use the button, to ask for time off. An admin approves it; click it to withdraw it.
+          Select a time, or use the button, to ask for time off. An admin approves it; click it to unblock it.
         </p>
         <button
           type="button"
           onClick={() => {
             const start = new Date();
             start.setHours(start.getHours() + 1, 0, 0, 0);
-            const end = new Date(start.getTime() + 60 * 60 * 1000);
-            setUnavailableForm({ startsAt: toLocalInput(start), endsAt: toLocalInput(end), reason: "" });
+            setDraft(newDraft(start, new Date(start.getTime() + 60 * 60 * 1000)));
           }}
           className="shrink-0 bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-400"
         >
@@ -187,46 +131,19 @@ export default function MyCalendar({ token, courses, sessions, refreshSessions }
           selectMirror={true}
           events={events}
           select={handleSelect}
+          // Time in the past can't be blocked.
+          selectAllow={(span) => span.start >= new Date()}
+          datesSet={handleDatesSet}
           eventClick={handleEventClick}
         />
-        <CrudModal
-            open={unavailableForm !== null}
-            onClose={() => setUnavailableForm(null)}
-            onSave={() => void handleRequestUnavailable()}
-        >
-            <h2 className="text-lg font-bold mb-1">Mark unavailable</h2>
-            <p className="text-sm text-gray-600 mb-4">
-                Once an admin approves it, no sessions can be booked for you in this time.
-            </p>
-            <p className="flex justify-between items-center mb-2">
-                <strong>From</strong>
-                <input
-                    type="datetime-local"
-                    value={unavailableForm?.startsAt ?? ""}
-                    onChange={(e) => setUnavailableForm(prev => prev && { ...prev, startsAt: e.target.value })}
-                    className="border border-gray-200 rounded p-1 w-64"
-                />
-            </p>
-            <p className="flex justify-between items-center mb-2">
-                <strong>Until</strong>
-                <input
-                    type="datetime-local"
-                    value={unavailableForm?.endsAt ?? ""}
-                    onChange={(e) => setUnavailableForm(prev => prev && { ...prev, endsAt: e.target.value })}
-                    className="border border-gray-200 rounded p-1 w-64"
-                />
-            </p>
-            <p className="flex justify-between items-center mb-2">
-                <strong>Reason</strong>
-                <input
-                    value={unavailableForm?.reason ?? ""}
-                    maxLength={500}
-                    placeholder="Optional"
-                    onChange={(e) => setUnavailableForm(prev => prev && { ...prev, reason: e.target.value })}
-                    className="border border-gray-200 rounded p-1 w-64"
-                />
-            </p>
-        </CrudModal>
+        <TimeOffForm token={token} draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={unavailability.reload} />
+        <TimeOffDetails
+            token={token}
+            block={unavailability.rows.find(u => u.id === clickedBlock?.id) ?? null}
+            occurrence={clickedBlock?.occurrence ?? null}
+            onClose={() => setClickedBlock(null)}
+            onChanged={unavailability.reload}
+        />
         <CrudModal
             open={!!clickedSession}
             onClose={() => setClickedSession(null)}

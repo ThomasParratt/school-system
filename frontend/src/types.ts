@@ -36,6 +36,7 @@ export type PageMeta = Schemas["PageMeta"];
 /** Time an instructor has asked not to teach, with an admin's decision. */
 export type Unavailability = Schemas["Unavailability"];
 export type UnavailabilityStatus = Schemas["UnavailabilityStatus"];
+export type UnavailabilityRepeat = Schemas["UnavailabilityRepeat"];
 
 type Method = "get" | "post" | "patch" | "delete";
 type JsonBody<T> = T extends { content: { "application/json": infer B } } ? B : never;
@@ -83,6 +84,7 @@ export type RoomSchedule = ApiResponse<"/rooms/schedule", "get">["data"];
 export type UnavailabilityRequestBody = ApiRequest<"/users/me/unavailability", "post">;
 export type UnavailabilityQuery = ApiQuery<"/unavailability", "get">;
 export type UnavailabilityDecision = ApiRequest<"/unavailability/{id}", "patch">;
+export type UnblockBody = ApiRequest<"/users/me/unavailability/{id}/unblock", "post">;
 
 /**
  * An error body. Looser than the spec's Error schema on purpose: a failed request

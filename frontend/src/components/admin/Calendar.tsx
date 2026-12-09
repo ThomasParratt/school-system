@@ -10,7 +10,7 @@ import type {
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import { addCourseSession } from "../../services/courseService";
 import { getAllSessions, deleteSession, getSession, adminUpdateSession } from "../../services/sessionService";
-import { BASE_CALENDAR_OPTIONS, languageColour, sessionToEvent, toLocalInput, unavailabilityIdOf, unavailabilityToEvent } from "../../lib/calendar";
+import { BASE_CALENDAR_OPTIONS, languageColour, sessionToEvent, toLocalInput, unavailabilityOf, unavailabilityToEvents } from "../../lib/calendar";
 import { getUnavailability } from "../../services/unavailabilityService";
 import type { Course, Session } from "../../types";
 import CrudModal from "./CrudModal";
@@ -195,7 +195,7 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
           return [
               ...unavailability.data
                   .filter(u => u.status !== "rejected")
-                  .map(u => unavailabilityToEvent(u, { withName: true })),
+                  .flatMap(u => unavailabilityToEvents(u, new Date(range.from), new Date(range.to), { withName: true })),
               ...data.map((session: CalendarSession) =>
                   sessionToEvent(session, getCourse(session.courseId), session.title)
               ),
@@ -251,7 +251,7 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
 
       const event = clickInfo.event;
       // Time off is decided on the Unavailability tab.
-      if (unavailabilityIdOf(event) !== null) return;
+      if (unavailabilityOf(event) !== null) return;
       let session;
       try {
           session = await getSession(token, Number(event.id));
@@ -377,7 +377,7 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
           </button>
         </div>
       </div>
-      {filterBar?.(filtered && events.every(event => unavailabilityIdOf(event) !== null))}
+      {filterBar?.(filtered && events.every(event => unavailabilityOf(event) !== null))}
       <div className="min-h-0 flex-1">
         <FullCalendar
           ref={calendarRef}
