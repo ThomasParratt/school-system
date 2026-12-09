@@ -291,8 +291,9 @@ components:
           properties:
             ignoreConflicts:
               description: >
-                Save even if the change conflicts with the instructor's other sessions
-                (INSTRUCTOR_DOUBLE_BOOKED, INSUFFICIENT_TRAVEL_TIME). Skips the check.
+                Save even if the change conflicts with the instructor's schedule
+                (INSTRUCTOR_DOUBLE_BOOKED, INSTRUCTOR_UNAVAILABLE, INSUFFICIENT_TRAVEL_TIME).
+                Skips the check.
               type: boolean
 
     Warnings:
@@ -471,6 +472,68 @@ components:
                   - $ref: "#/components/schemas/AttendanceStatus"
                   - type: "null"
 
+    UnavailabilityStatus:
+      description: >
+        pending until an admin decides; approved keeps sessions out of the time
+        (INSTRUCTOR_UNAVAILABLE); rejected doesn't.
+      type: string
+      enum: [pending, approved, rejected]
+
+    Unavailability:
+      description: >
+        Time an instructor has asked not to teach, e.g. a holiday. Once an admin
+        approves it, sessions can't be booked for them during it.
+      type: object
+      required: [id, instructorId, instructor, startsAt, endsAt, reason, status, createdAt]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        instructorId:
+          type: integer
+          minimum: 1
+        instructor:
+          type: object
+          required: [id, firstName, secondName]
+          properties:
+            id:
+              type: integer
+              minimum: 1
+            firstName:
+              type: string
+            secondName:
+              type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/UnavailabilityStatus"
+        createdAt:
+          type: string
+          format: date-time
+
+    UnavailabilityRequest:
+      description: The time to block. endsAt must be after startsAt (VALIDATION_ERROR otherwise).
+      type: object
+      required: [startsAt, endsAt]
+      additionalProperties: false
+      properties:
+        startsAt:
+          $ref: "#/components/schemas/DateTime"
+        endsAt:
+          $ref: "#/components/schemas/DateTime"
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+          pattern: "\\S"
+
     Enrollment:
       type: object
       required: [id, userId, courseId, createdAt]
@@ -506,8 +569,9 @@ components:
     ScheduleConflict:
       description: >
         409 when a new or moved session doesn't fit the instructor's day. Codes:
-        INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and
-        INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before,
+        INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it),
+        INSTRUCTOR_UNAVAILABLE (it overlaps time off of theirs that an admin approved;
+        see Unavailability) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before,
         or on to the session after, on the same day, by public transport or on foot,
         according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed.
         Also, never overridable: SESSION_EXISTS (the course already has a session at
@@ -1197,6 +1261,163 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /users/me/unavailability:
+    get:
+      summary: List the logged-in instructor's unavailability
+      description: Every request of theirs, pending, approved or rejected, by start time. Not paged.
+      security:
+        - bearerAuth: [instructor]
+      responses:
+        "200":
+          description: The instructor's unavailability
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Unavailability"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires instructor role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    post:
+      summary: Ask to be unavailable
+      description: >
+        Blocks time on the logged-in instructor's calendar, pending until an admin
+        approves or rejects it. Sessions already booked in it stay until an admin moves
+        them.
+      security:
+        - bearerAuth: [instructor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnavailabilityRequest"
+      responses:
+        "201":
+          description: Request made, pending
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Unavailability"
+
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires instructor role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /users/me/unavailability/{id}:
+    delete:
+      summary: Withdraw unavailability
+      description: Deletes one of the logged-in instructor's requests, whatever its status. Approved time becomes bookable again.
+      security:
+        - bearerAuth: [instructor]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+
+        "400":
+          description: Invalid ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires instructor role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "404":
+          description: UNAVAILABILITY_NOT_FOUND - not one of theirs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /users/{id}:
     get:
       summary: Get user by Id
@@ -1692,7 +1913,7 @@ paths:
                 instructorId:
                   $ref: "#/components/schemas/Id"
                 ignoreConflicts:
-                  description: Give the course to the new instructor even if its sessions conflict with theirs. Skips the check.
+                  description: Give the course to the new instructor even if its sessions conflict with theirs or with their approved unavailability. Skips the check.
                   type: boolean
 
       responses:
@@ -1987,7 +2208,7 @@ paths:
                   nullable: true
                   pattern: "\\S"
                 ignoreConflicts:
-                  description: Save even if the session conflicts with the instructor's other sessions. Skips the check.
+                  description: Save even if the session conflicts with the instructor's other sessions or approved unavailability. Skips the check.
                   type: boolean
       responses:
         "201":
@@ -3155,6 +3376,163 @@ paths:
 
         "500":
           description: "Server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /unavailability:
+    get:
+      summary: List instructors' unavailability
+      description: >
+        By start time. Not paged; narrow it with the filters. instructorId takes one ID or
+        several (instructorId=1&instructorId=2).
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/UnavailabilityStatus"
+        - name: instructorId
+          in: query
+          style: form
+          explode: true
+          description: Only these instructors' unavailability.
+          schema:
+            $ref: "#/components/schemas/IdList"
+        - name: endsAfter
+          in: query
+          description: Only unavailability that ends after this time, e.g. now to leave out what's past.
+          schema:
+            $ref: "#/components/schemas/DateTime"
+        - name: startsBefore
+          in: query
+          description: Only unavailability that starts before this time. With endsAfter, what overlaps a calendar's range.
+          schema:
+            $ref: "#/components/schemas/DateTime"
+      responses:
+        "200":
+          description: The matching unavailability
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Unavailability"
+
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires admin role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /unavailability/{id}:
+    patch:
+      summary: Approve or reject unavailability
+      description: >
+        Approving keeps the instructor's sessions out of the time from then on. It
+        answers 409 SESSIONS_DURING_UNAVAILABILITY when they already have sessions in
+        it, naming the first; ignoreConflicts approves anyway and leaves those sessions
+        where they are.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              additionalProperties: false
+              properties:
+                status:
+                  type: string
+                  enum: [approved, rejected]
+                ignoreConflicts:
+                  description: Approve even if the instructor has sessions in the time.
+                  type: boolean
+      responses:
+        "200":
+          description: Decided
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Unavailability"
+
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "403":
+          description: Forbidden - requires admin role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "404":
+          description: UNAVAILABILITY_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "409":
+          description: SESSIONS_DURING_UNAVAILABILITY - the instructor has sessions in the time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+        "500":
+          description: Server error
           content:
             application/json:
               schema:

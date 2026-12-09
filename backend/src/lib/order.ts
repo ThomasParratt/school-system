@@ -24,6 +24,11 @@ export const LOCATION_ORDER = [
   { id: "asc" },
 ] satisfies Prisma.LocationOrderByWithRelationInput[];
 
+export const UNAVAILABILITY_ORDER = [
+  { startsAt: "asc" },
+  { id: "asc" },
+] satisfies Prisma.UnavailabilityOrderByWithRelationInput[];
+
 /** The room schedule's column order. */
 export const ROOM_ORDER = [
   { sortOrder: "asc" },

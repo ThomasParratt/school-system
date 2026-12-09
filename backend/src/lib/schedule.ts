@@ -1,14 +1,15 @@
 import { prisma } from "./prisma.js";
-import { SESSION_ORDER } from "./order.js";
-import { formatDay, formatTime, schoolDay } from "./schoolTime.js";
+import { SESSION_ORDER, UNAVAILABILITY_ORDER } from "./order.js";
+import { formatDay, formatSpan, formatTime, schoolDay } from "./schoolTime.js";
 import { getTravelService, TravelServiceUnavailable, type Coordinates, type GeocodeResult } from "./travel.js";
 
 // Checks that an instructor can teach a session where and when it is planned: none of
-// their other sessions overlaps it, and on the same day there's time to travel from the
+// their other sessions overlaps it, it isn't in time off of theirs that an admin
+// approved, and on the same day there's time to travel from the
 // session before it and on to the session after it, with TRAVEL_BUFFER_MINUTES to spare.
 
 export type ScheduleConflict = {
-  code: "INSTRUCTOR_DOUBLE_BOOKED" | "INSUFFICIENT_TRAVEL_TIME";
+  code: "INSTRUCTOR_DOUBLE_BOOKED" | "INSTRUCTOR_UNAVAILABLE" | "INSUFFICIENT_TRAVEL_TIME";
   message: string;
 };
 
@@ -74,17 +75,34 @@ export async function checkSchedule(placement: Placement, instructorId?: number)
     ...(placement.sessionId !== undefined && { id: { not: placement.sessionId } }),
   };
 
-  const overlapping = await prisma.classSession.findFirst({
-    where: { ...others, startsAt: { lt: placement.endsAt }, endsAt: { gt: placement.startsAt } },
-    orderBy: SESSION_ORDER,
-    select: NEIGHBOUR_SELECT,
-  });
-  if (overlapping) {
+  const during = { startsAt: { lt: placement.endsAt }, endsAt: { gt: placement.startsAt } };
+  const [overlapping, unavailable] = await Promise.all([
+    prisma.classSession.findFirst({
+      where: { ...others, ...during },
+      orderBy: SESSION_ORDER,
+      select: NEIGHBOUR_SELECT,
+    }),
+    prisma.unavailability.findFirst({
+      where: { instructorId: teacherId, status: "approved", ...during },
+      orderBy: UNAVAILABILITY_ORDER,
+      select: { startsAt: true, endsAt: true },
+    }),
+  ]);
+  if (overlapping || unavailable) {
     const teacher = await prisma.user.findUniqueOrThrow({
       where: { id: teacherId },
       select: { firstName: true, secondName: true },
     });
     const instructor = `${teacher.firstName} ${teacher.secondName}`;
+    if (!overlapping) {
+      return {
+        conflict: {
+          code: "INSTRUCTOR_UNAVAILABLE",
+          message: `${instructor} is unavailable ${formatSpan(unavailable!.startsAt, unavailable!.endsAt)}.`,
+        },
+        warnings: [],
+      };
+    }
     return {
       conflict: {
         code: "INSTRUCTOR_DOUBLE_BOOKED",

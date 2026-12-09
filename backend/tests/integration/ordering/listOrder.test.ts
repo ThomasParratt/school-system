@@ -6,6 +6,7 @@ import { createSession } from "../factories/sessionFactory.js";
 import { createUser } from "../factories/userFactory.js";
 import { createLocation } from "../factories/locationFactory.js";
 import { createRoom } from "../factories/roomFactory.js";
+import { createUnavailability } from "../factories/unavailabilityFactory.js";
 import { loginAsAdmin } from "../helpers/auth.js";
 import { cleanupTestData } from "../helpers/cleanup.js";
 
@@ -154,5 +155,22 @@ describe("list order", () => {
 
     const response = await request(app).get("/rooms").set("Authorization", `Bearer ${token}`);
     expect(response.body.data.map((r: { id: number }) => r.id)).toEqual([learn.id, speak.id, write.id]);
+  });
+
+  it("lists unavailability by start time, also after one is decided", async () => {
+    const token = await loginAsAdmin();
+    const instructor = await createUser({ role: "instructor" });
+    const time = (hour: number) => new Date(`2099-12-07T${String(hour).padStart(2, "0")}:00:00.000Z`);
+    const late = await createUnavailability({ instructorId: instructor.id, startsAt: time(14), endsAt: time(15) });
+    const early = await createUnavailability({ instructorId: instructor.id, startsAt: time(8), endsAt: time(9) });
+
+    const decided = await request(app)
+      .patch(`/unavailability/${early.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ status: "rejected" });
+    expect(decided.status).toBe(200);
+
+    const response = await request(app).get("/unavailability").set("Authorization", `Bearer ${token}`);
+    expect(response.body.data.map((u: { id: number }) => u.id)).toEqual([early.id, late.id]);
   });
 });

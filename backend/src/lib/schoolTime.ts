@@ -48,6 +48,15 @@ export function formatTime(date: Date): string {
   }).format(date);
 }
 
+/** e.g. "from 12:00 to 14:00 on Mon 7 Dec", or "from 12:00 on Mon 7 Dec to 09:00 on Tue 8 Dec". */
+export function formatSpan(start: Date, end: Date): string {
+  const startDay = formatDay(start);
+  const endDay = formatDay(end);
+  return startDay === endDay
+    ? `from ${formatTime(start)} to ${formatTime(end)} on ${startDay}`
+    : `from ${formatTime(start)} on ${startDay} to ${formatTime(end)} on ${endDay}`;
+}
+
 /** e.g. "Mon 7 Dec". */
 export function formatDay(date: Date): string {
   return new Intl.DateTimeFormat("en-GB", {

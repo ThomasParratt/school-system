@@ -928,6 +928,229 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/unavailability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the logged-in instructor's unavailability
+         * @description Every request of theirs, pending, approved or rejected, by start time. Not paged.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The instructor's unavailability */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Unavailability"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask to be unavailable
+         * @description Blocks time on the logged-in instructor's calendar, pending until an admin approves or rejects it. Sessions already booked in it stay until an admin moves them.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnavailabilityRequest"];
+                };
+            };
+            responses: {
+                /** @description Request made, pending */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Unavailability"];
+                        };
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/unavailability/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw unavailability
+         * @description Deletes one of the logged-in instructor's requests, whatever its status. Approved time becomes bookable again.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                message?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid ID */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description UNAVAILABILITY_NOT_FOUND - not one of theirs */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{id}": {
         parameters: {
             query?: never;
@@ -1592,7 +1815,7 @@ export interface paths {
                         level?: components["schemas"]["Level"];
                         material?: components["schemas"]["NonEmptyString"];
                         instructorId?: components["schemas"]["Id"];
-                        /** @description Give the course to the new instructor even if its sessions conflict with theirs. Skips the check. */
+                        /** @description Give the course to the new instructor even if its sessions conflict with theirs or with their approved unavailability. Skips the check. */
                         ignoreConflicts?: boolean;
                     };
                 };
@@ -1849,7 +2072,7 @@ export interface paths {
                         endsAt?: string | null;
                         content?: string | null;
                         homework?: string | null;
-                        /** @description Save even if the session conflicts with the instructor's other sessions. Skips the check. */
+                        /** @description Save even if the session conflicts with the instructor's other sessions or approved unavailability. Skips the check. */
                         ignoreConflicts?: boolean;
                     };
                 };
@@ -3344,6 +3567,197 @@ export interface paths {
         };
         trace?: never;
     };
+    "/unavailability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List instructors' unavailability
+         * @description By start time. Not paged; narrow it with the filters. instructorId takes one ID or several (instructorId=1&instructorId=2).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: components["schemas"]["UnavailabilityStatus"];
+                    /** @description Only these instructors' unavailability. */
+                    instructorId?: components["schemas"]["IdList"];
+                    /** @description Only unavailability that ends after this time, e.g. now to leave out what's past. */
+                    endsAfter?: components["schemas"]["DateTime"];
+                    /** @description Only unavailability that starts before this time. With endsAfter, what overlaps a calendar's range. */
+                    startsBefore?: components["schemas"]["DateTime"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The matching unavailability */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Unavailability"][];
+                        };
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires admin role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/unavailability/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Approve or reject unavailability
+         * @description Approving keeps the instructor's sessions out of the time from then on. It answers 409 SESSIONS_DURING_UNAVAILABILITY when they already have sessions in it, naming the first; ignoreConflicts approves anyway and leaves those sessions where they are.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "approved" | "rejected";
+                        /** @description Approve even if the instructor has sessions in the time. */
+                        ignoreConflicts?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Decided */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Unavailability"];
+                        };
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires admin role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description UNAVAILABILITY_NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description SESSIONS_DURING_UNAVAILABILITY - the instructor has sessions in the time */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3452,7 +3866,7 @@ export interface components {
             createdAt: string;
         };
         AdminSessionUpdate: components["schemas"]["SessionUpdate"] & {
-            /** @description Save even if the change conflicts with the instructor's other sessions (INSTRUCTOR_DOUBLE_BOOKED, INSUFFICIENT_TRAVEL_TIME). Skips the check. */
+            /** @description Save even if the change conflicts with the instructor's schedule (INSTRUCTOR_DOUBLE_BOOKED, INSTRUCTOR_UNAVAILABLE, INSUFFICIENT_TRAVEL_TIME). Skips the check. */
             ignoreConflicts?: boolean;
         };
         /** @description What couldn't be checked, e.g. travel time when Digitransit can't be reached or a location has no address it can find. The change was saved anyway. */
@@ -3529,6 +3943,35 @@ export interface components {
                 status: components["schemas"]["AttendanceStatus"] | null;
             }[];
         };
+        /**
+         * @description pending until an admin decides; approved keeps sessions out of the time (INSTRUCTOR_UNAVAILABLE); rejected doesn't.
+         * @enum {string}
+         */
+        UnavailabilityStatus: "pending" | "approved" | "rejected";
+        /** @description Time an instructor has asked not to teach, e.g. a holiday. Once an admin approves it, sessions can't be booked for them during it. */
+        Unavailability: {
+            id: number;
+            instructorId: number;
+            instructor: {
+                id: number;
+                firstName: string;
+                secondName: string;
+            };
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            reason: string | null;
+            status: components["schemas"]["UnavailabilityStatus"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description The time to block. endsAt must be after startsAt (VALIDATION_ERROR otherwise). */
+        UnavailabilityRequest: {
+            startsAt: components["schemas"]["DateTime"];
+            endsAt: components["schemas"]["DateTime"];
+            reason?: string | null;
+        };
         Enrollment: {
             id: number;
             userId: number;
@@ -3542,7 +3985,7 @@ export interface components {
             page: number;
             limit: number;
         };
-        /** @description 409 when a new or moved session doesn't fit the instructor's day. Codes: INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before, or on to the session after, on the same day, by public transport or on foot, according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed. Also, never overridable: SESSION_EXISTS (the course already has a session at that start time) and ROOM_BOOKED (another session has the room at that time). */
+        /** @description 409 when a new or moved session doesn't fit the instructor's day. Codes: INSTRUCTOR_DOUBLE_BOOKED (another of their sessions overlaps it), INSTRUCTOR_UNAVAILABLE (it overlaps time off of theirs that an admin approved; see Unavailability) and INSUFFICIENT_TRAVEL_TIME (there isn't time to get there from the session before, or on to the session after, on the same day, by public transport or on foot, according to Digitransit, with 10 minutes to spare). The message names the sessions and the minutes needed. Also, never overridable: SESSION_EXISTS (the course already has a session at that start time) and ROOM_BOOKED (another session has the room at that time). */
         ScheduleConflict: components["schemas"]["Error"];
         Error: {
             error: {

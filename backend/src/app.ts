@@ -9,6 +9,7 @@ import courseRouter from "./routes/courses.js";
 import sessionRouter from "./routes/sessions.js";
 import locationRouter from "./routes/locations.js";
 import roomRouter from "./routes/rooms.js";
+import unavailabilityRouter from "./routes/unavailability.js";
 import { openApiErrorHandler, openApiValidator } from "./lib/openapiValidation.js";
 
 const app = express();
@@ -55,6 +56,7 @@ app.use("/courses", courseRouter);
 app.use("/sessions", sessionRouter);
 app.use("/locations", locationRouter);
 app.use("/rooms", roomRouter);
+app.use("/unavailability", unavailabilityRouter);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (error instanceof SyntaxError && "body" in error) {

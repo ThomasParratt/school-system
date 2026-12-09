@@ -47,6 +47,7 @@ model User {
 	taughtCourses Course[]     @relation("InstructorCourses")
 	enrollments   Enrollment[]
 	attendance    Attendance[]
+	unavailability Unavailability[]
 
 	@@map("users")
 }
@@ -165,4 +166,28 @@ model Room {
 	sessions ClassSession[]
 
 	@@map("rooms")
+}
+
+enum UnavailabilityStatus {
+	pending
+	approved
+	rejected
+}
+
+// Time an instructor has asked not to teach, e.g. a holiday. Once an admin approves
+// it, the schedule check keeps their sessions out of it (INSTRUCTOR_UNAVAILABLE).
+model Unavailability {
+	id           Int                  @id @default(autoincrement())
+	instructorId Int                  @map("instructor_id")
+	startsAt     DateTime             @map("starts_at")
+	endsAt       DateTime             @map("ends_at")
+	reason       String?
+	status       UnavailabilityStatus @default(pending)
+	createdAt    DateTime             @default(now()) @map("created_at")
+	updatedAt    DateTime             @updatedAt @map("updated_at")
+
+	instructor User @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+	@@index([instructorId, startsAt])
+	@@map("unavailability")
 }
