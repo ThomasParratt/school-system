@@ -2,7 +2,7 @@ import { ApiError } from "../services/http";
 import { showError } from "./errors";
 
 /** The API's 409 codes for a session that doesn't fit its instructor's day. */
-const SCHEDULE_CONFLICTS = new Set(["INSTRUCTOR_DOUBLE_BOOKED", "INSUFFICIENT_TRAVEL_TIME"]);
+const SCHEDULE_CONFLICTS = new Set(["INSTRUCTOR_DOUBLE_BOOKED", "INSTRUCTOR_UNAVAILABLE", "INSUFFICIENT_TRAVEL_TIME"]);
 
 export function isScheduleConflict(err: unknown): err is ApiError {
     return err instanceof ApiError && err.status === 409 && err.code !== undefined && SCHEDULE_CONFLICTS.has(err.code);

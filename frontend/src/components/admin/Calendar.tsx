@@ -10,7 +10,8 @@ import type {
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import { addCourseSession } from "../../services/courseService";
 import { getAllSessions, deleteSession, getSession, adminUpdateSession } from "../../services/sessionService";
-import { BASE_CALENDAR_OPTIONS, languageColour, sessionToEvent } from "../../lib/calendar";
+import { BASE_CALENDAR_OPTIONS, languageColour, sessionToEvent, toLocalInput, unavailabilityOf, unavailabilityToEvents } from "../../lib/calendar";
+import { getUnavailability } from "../../services/unavailabilityService";
 import type { Course, Session } from "../../types";
 import CrudModal from "./CrudModal";
 import { locationError, sessionTimesError, toSessionUpdate } from "../../lib/validation";
@@ -69,12 +70,6 @@ type AddForm = {
 };
 
 const EMPTY_ADD_FORM: AddForm = { startsAt: "", minutes: LESSON_MINUTES };
-
-/** A date as a datetime-local input value (local time, to the minute). */
-function toLocalInput(date: Date): string {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60 * 1000);
-  return local.toISOString().slice(0, 16);
-}
 
 /** The body flag that saves despite a schedule conflict, once the admin has agreed. */
 const override = (ignoreConflicts: boolean) => (ignoreConflicts ? { ignoreConflicts: true } : {});
@@ -183,17 +178,28 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
 
       try {
           // An empty list is left out of the query, so no filter fetches every session.
-          const data: CalendarSession[] = await getAllSessions(token, {
-              from: range.from,
-              to: range.to,
-              courseId: courseIds,
-              instructorId: instructorIds,
-              studentId: studentIds,
-          });
+          // The time off of the instructors selected, pending or approved, shows too.
+          const [data, unavailability] = await Promise.all([
+              getAllSessions(token, {
+                  from: range.from,
+                  to: range.to,
+                  courseId: courseIds,
+                  instructorId: instructorIds,
+                  studentId: studentIds,
+              }),
+              instructorIds.length > 0
+                  ? getUnavailability(token, { instructorId: instructorIds, endsAfter: range.from, startsBefore: range.to })
+                  : Promise.resolve({ data: [] }),
+          ]);
 
-          return data.map((session: CalendarSession) =>
-              sessionToEvent(session, getCourse(session.courseId), session.title)
-          );
+          return [
+              ...unavailability.data
+                  .filter(u => u.status !== "rejected")
+                  .flatMap(u => unavailabilityToEvents(u, new Date(range.from), new Date(range.to), { withName: true })),
+              ...data.map((session: CalendarSession) =>
+                  sessionToEvent(session, getCourse(session.courseId), session.title)
+              ),
+          ];
       } catch (error) {
           console.error("Failed to load sessions:", error);
           return [];
@@ -244,6 +250,8 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
       if (!token) return;
 
       const event = clickInfo.event;
+      // Time off is decided on the Unavailability tab.
+      if (unavailabilityOf(event) !== null) return;
       let session;
       try {
           session = await getSession(token, Number(event.id));
@@ -369,7 +377,7 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
           </button>
         </div>
       </div>
-      {filterBar?.(filtered && events.length === 0)}
+      {filterBar?.(filtered && events.every(event => unavailabilityOf(event) !== null))}
       <div className="min-h-0 flex-1">
         <FullCalendar
           ref={calendarRef}
