@@ -10,6 +10,7 @@ import sessionRouter from "./routes/sessions.js";
 import locationRouter from "./routes/locations.js";
 import roomRouter from "./routes/rooms.js";
 import unavailabilityRouter from "./routes/unavailability.js";
+import myUnavailabilityRouter from "./routes/myUnavailability.js";
 import { openApiErrorHandler, openApiValidator } from "./lib/openapiValidation.js";
 
 const app = express();
@@ -51,6 +52,8 @@ app.use(cors());
 app.use(openApiValidator(swaggerDocument));
 
 app.use("/auth", authRouter);
+// Before /users, whose /:id routes would otherwise see it first.
+app.use("/users/me/unavailability", myUnavailabilityRouter);
 app.use("/users", userRouter);
 app.use("/courses", courseRouter);
 app.use("/sessions", sessionRouter);

@@ -174,15 +174,30 @@ enum UnavailabilityStatus {
 	rejected
 }
 
+enum UnavailabilityRepeat {
+	none
+	daily
+	weekly
+}
+
 // Time an instructor has asked not to teach, e.g. a holiday. Once an admin approves
 // it, the schedule check keeps their sessions out of it (INSTRUCTOR_UNAVAILABLE).
+// startsAt/endsAt is the first occurrence. A repeating block recurs at the same school
+// time each day or week, up to and including repeatUntil (a school date), or for ever.
 model Unavailability {
 	id           Int                  @id @default(autoincrement())
 	instructorId Int                  @map("instructor_id")
 	startsAt     DateTime             @map("starts_at")
 	endsAt       DateTime             @map("ends_at")
+	repeat       UnavailabilityRepeat @default(none)
+	repeatUntil  DateTime?            @db.Date @map("repeat_until")
+	// Occurrences the instructor has unblocked, by their start.
+	skippedStarts DateTime[]          @map("skipped_starts")
 	reason       String?
 	status       UnavailabilityStatus @default(pending)
+	// Why an admin rejected it, shown to the instructor until they acknowledge it.
+	rejectionReason       String?     @map("rejection_reason")
+	rejectionAcknowledged Boolean     @default(false) @map("rejection_acknowledged")
 	createdAt    DateTime             @default(now()) @map("created_at")
 	updatedAt    DateTime             @updatedAt @map("updated_at")
 

@@ -167,7 +167,7 @@ describe("list order", () => {
     const decided = await request(app)
       .patch(`/unavailability/${early.id}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ status: "rejected" });
+      .send({ status: "rejected", reason: "Short-staffed" });
     expect(decided.status).toBe(200);
 
     const response = await request(app).get("/unavailability").set("Authorization", `Bearer ${token}`);

@@ -3,8 +3,7 @@ import bcrypt from "bcrypt";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 import { errorResponse, isPrismaError } from "../lib/validation.js";
-import { byName, byStart, COURSE_ORDER, UNAVAILABILITY_ORDER, USER_ORDER } from "../lib/order.js";
-import { UNAVAILABILITY_SELECT } from "../lib/unavailability.js";
+import { byName, byStart, COURSE_ORDER, USER_ORDER } from "../lib/order.js";
 import { SESSION_SELECT, toSession, updateSession } from "../lib/sessions.js";
 import { getAttendance, updateAttendance } from "../lib/attendance.js";
 import { pageArgs, pageMeta, queryString } from "../lib/pagination.js";
@@ -353,54 +352,6 @@ router.get("/me/sessions", requireAuth, async (req, res) => {
         code: "FETCH_SESSIONS_ERROR",
       },
     });
-  }
-});
-
-// GET /users/me/unavailability (instructors only)
-router.get("/me/unavailability", requireAuth, requireRole("instructor"), async (req, res) => {
-  try {
-    const rows = await prisma.unavailability.findMany({
-      where: { instructorId: req.user!.id },
-      orderBy: UNAVAILABILITY_ORDER,
-      select: UNAVAILABILITY_SELECT,
-    });
-    return res.status(200).json({ data: rows });
-  } catch (err) {
-    console.error(err);
-    return errorResponse(res, 500, "Failed to fetch unavailability", "FETCH_UNAVAILABILITY_ERROR");
-  }
-});
-
-// POST /users/me/unavailability (instructors only): pending until an admin decides.
-router.post("/me/unavailability", requireAuth, requireRole("instructor"), async (req, res) => {
-  try {
-    const { reason } = req.body as { reason?: string | null };
-    const startsAt = new Date(req.body.startsAt);
-    const endsAt = new Date(req.body.endsAt);
-    if (endsAt <= startsAt) return errorResponse(res, 400, "endsAt must be after startsAt");
-
-    const row = await prisma.unavailability.create({
-      data: { instructorId: req.user!.id, startsAt, endsAt, reason: reason?.trim() || null },
-      select: UNAVAILABILITY_SELECT,
-    });
-    return res.status(201).json({ data: row });
-  } catch (err) {
-    console.error(err);
-    return errorResponse(res, 500, "Failed to save unavailability", "CREATE_UNAVAILABILITY_ERROR");
-  }
-});
-
-// DELETE /users/me/unavailability/:id (instructors only), whatever its status.
-router.delete("/me/unavailability/:id", requireAuth, requireRole("instructor"), async (req, res) => {
-  try {
-    const { count } = await prisma.unavailability.deleteMany({
-      where: { id: Number(req.params.id), instructorId: req.user!.id },
-    });
-    if (count === 0) return errorResponse(res, 404, "Unavailability not found", "UNAVAILABILITY_NOT_FOUND");
-    return res.status(200).json({ data: { message: "Unavailability withdrawn" } });
-  } catch (err) {
-    console.error(err);
-    return errorResponse(res, 500, "Failed to withdraw unavailability", "DELETE_UNAVAILABILITY_ERROR");
   }
 });
 

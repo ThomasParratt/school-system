@@ -937,7 +937,7 @@ export interface paths {
         };
         /**
          * List the logged-in instructor's unavailability
-         * @description Every request of theirs, pending, approved or rejected, by start time. Not paged.
+         * @description Every block of theirs, pending, approved or rejected, by first start. Not paged.
          */
         get: {
             parameters: {
@@ -991,7 +991,7 @@ export interface paths {
         put?: never;
         /**
          * Ask to be unavailable
-         * @description Blocks time on the logged-in instructor's calendar, pending until an admin approves or rejects it. Sessions already booked in it stay until an admin moves them.
+         * @description Blocks time on the logged-in instructor's calendar, once or repeating, pending until an admin approves or rejects it. Sessions already booked in it stay until an admin moves them.
          */
         post: {
             parameters: {
@@ -1017,7 +1017,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Invalid input */
+                /** @description Invalid input, or UNAVAILABILITY_IN_PAST */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1072,8 +1072,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Withdraw unavailability
-         * @description Deletes one of the logged-in instructor's requests, whatever its status. Approved time becomes bookable again.
+         * Remove unavailability
+         * @description Deletes a whole block of the logged-in instructor's, whatever its status. Approved time becomes bookable again.
          */
         delete: {
             parameters: {
@@ -1086,7 +1086,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Deleted */
+                /** @description Removed */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1146,6 +1146,191 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/unavailability/{id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unblock part of a block
+         * @description Frees one occurrence (scope occurrence), or it and every later one (scope following), whatever the block's status. Needs no approval. occurrence must be when one of the block's occurrences starts (NOT_AN_OCCURRENCE otherwise). Unblocking a block that doesn't repeat, or leaving nothing of one, deletes it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        occurrence: components["schemas"]["DateTime"];
+                        /** @enum {string} */
+                        scope: "occurrence" | "following";
+                    };
+                };
+            };
+            responses: {
+                /** @description Unblocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description The block as it is now, or null when nothing of it is left. */
+                            data: components["schemas"]["Unavailability"] | null;
+                        };
+                    };
+                };
+                /** @description Invalid input, or NOT_AN_OCCURRENCE */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description UNAVAILABILITY_NOT_FOUND - not one of theirs */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/unavailability/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a rejection notice
+         * @description The instructor has read why the block was rejected; it stops being shown to them as news.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Acknowledged */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Unavailability"];
+                        };
+                    };
+                };
+                /** @description Invalid ID */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires instructor role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description UNAVAILABILITY_NOT_FOUND - not one of theirs */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3576,7 +3761,7 @@ export interface paths {
         };
         /**
          * List instructors' unavailability
-         * @description By start time. Not paged; narrow it with the filters. instructorId takes one ID or several (instructorId=1&instructorId=2).
+         * @description By first start. Not paged; narrow it with the filters. instructorId takes one ID or several (instructorId=1&instructorId=2). endsAfter and startsBefore keep the blocks with an occurrence that overlaps the range.
          */
         get: {
             parameters: {
@@ -3584,9 +3769,9 @@ export interface paths {
                     status?: components["schemas"]["UnavailabilityStatus"];
                     /** @description Only these instructors' unavailability. */
                     instructorId?: components["schemas"]["IdList"];
-                    /** @description Only unavailability that ends after this time, e.g. now to leave out what's past. */
+                    /** @description Only blocks with an occurrence that ends after this time, e.g. now to leave out what's past. */
                     endsAfter?: components["schemas"]["DateTime"];
-                    /** @description Only unavailability that starts before this time. With endsAfter, what overlaps a calendar's range. */
+                    /** @description Only blocks with an occurrence that starts before this time. With endsAfter, what overlaps a calendar's range. */
                     startsBefore?: components["schemas"]["DateTime"];
                 };
                 header?: never;
@@ -3652,6 +3837,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/unavailability/pending-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count requests awaiting a decision
+         * @description Pending blocks with an occurrence still to come, for the badge on the admin's Unavailability tab.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The count */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                count: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden - requires admin role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Server error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/unavailability/{id}": {
         parameters: {
             query?: never;
@@ -3667,7 +3922,7 @@ export interface paths {
         head?: never;
         /**
          * Approve or reject unavailability
-         * @description Approving keeps the instructor's sessions out of the time from then on. It answers 409 SESSIONS_DURING_UNAVAILABILITY when they already have sessions in it, naming the first; ignoreConflicts approves anyway and leaves those sessions where they are.
+         * @description Approving keeps the instructor's sessions out of the time from then on. It answers 409 SESSIONS_DURING_UNAVAILABILITY when they already have sessions in any occurrence, naming the first; ignoreConflicts approves anyway and leaves those sessions where they are. Rejecting needs a reason (REASON_REQUIRED), which the instructor is shown until they acknowledge it.
          */
         patch: {
             parameters: {
@@ -3683,6 +3938,8 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         status: "approved" | "rejected";
+                        /** @description Why it is rejected. Required to reject; ignored when approving. */
+                        reason?: string;
                         /** @description Approve even if the instructor has sessions in the time. */
                         ignoreConflicts?: boolean;
                     };
@@ -3700,7 +3957,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Invalid input */
+                /** @description Invalid input, or REASON_REQUIRED */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3948,7 +4205,12 @@ export interface components {
          * @enum {string}
          */
         UnavailabilityStatus: "pending" | "approved" | "rejected";
-        /** @description Time an instructor has asked not to teach, e.g. a holiday. Once an admin approves it, sessions can't be booked for them during it. */
+        /**
+         * @description none, or daily or weekly at the same school time of day (also across a daylight saving change).
+         * @enum {string}
+         */
+        UnavailabilityRepeat: "none" | "daily" | "weekly";
+        /** @description Time an instructor has asked not to teach, e.g. a holiday or every Tuesday afternoon. Once an admin approves it, sessions can't be booked for them during it. startsAt and endsAt are the first occurrence. */
         Unavailability: {
             id: number;
             instructorId: number;
@@ -3961,15 +4223,34 @@ export interface components {
             startsAt: string;
             /** Format: date-time */
             endsAt: string;
+            repeat: components["schemas"]["UnavailabilityRepeat"];
+            /**
+             * Format: date
+             * @description The last day (in the school's time zone) an occurrence can start on. Null repeats for ever, or doesn't repeat.
+             */
+            repeatUntil: string | null;
+            /** @description Occurrences the instructor has unblocked, by their start. */
+            skippedStarts: string[];
+            /** @description The instructor's reason. */
             reason: string | null;
             status: components["schemas"]["UnavailabilityStatus"];
+            /** @description Why an admin rejected it. Null unless rejected. */
+            rejectionReason: string | null;
+            /** @description Whether the instructor has dismissed the rejection notice. */
+            rejectionAcknowledged: boolean;
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description The time to block. endsAt must be after startsAt (VALIDATION_ERROR otherwise). */
+        /** @description The time to block. It can't start in the past (UNAVAILABILITY_IN_PAST). endsAt must be after startsAt. Time that repeats can't be longer than its interval (a day, or a week), and repeatUntil, only for time that repeats, can't be before the first day (VALIDATION_ERROR otherwise). */
         UnavailabilityRequest: {
             startsAt: components["schemas"]["DateTime"];
             endsAt: components["schemas"]["DateTime"];
+            repeat?: components["schemas"]["UnavailabilityRepeat"];
+            /**
+             * Format: date
+             * @description The last day an occurrence can start on, e.g. 2027-03-01. Leave out or null to repeat for ever.
+             */
+            repeatUntil?: string | null;
             reason?: string | null;
         };
         Enrollment: {

@@ -1,5 +1,6 @@
 import { prisma } from "./prisma.js";
 import { SESSION_ORDER, UNAVAILABILITY_ORDER } from "./order.js";
+import { mayOverlap, occurrencesOverlapping } from "./unavailability.js";
 import { formatDay, formatSpan, formatTime, schoolDay } from "./schoolTime.js";
 import { getTravelService, TravelServiceUnavailable, type Coordinates, type GeocodeResult } from "./travel.js";
 
@@ -76,18 +77,19 @@ export async function checkSchedule(placement: Placement, instructorId?: number)
   };
 
   const during = { startsAt: { lt: placement.endsAt }, endsAt: { gt: placement.startsAt } };
-  const [overlapping, unavailable] = await Promise.all([
+  const [overlapping, blocks] = await Promise.all([
     prisma.classSession.findFirst({
       where: { ...others, ...during },
       orderBy: SESSION_ORDER,
       select: NEIGHBOUR_SELECT,
     }),
-    prisma.unavailability.findFirst({
-      where: { instructorId: teacherId, status: "approved", ...during },
+    prisma.unavailability.findMany({
+      where: { instructorId: teacherId, status: "approved", ...mayOverlap(placement.startsAt, placement.endsAt) },
       orderBy: UNAVAILABILITY_ORDER,
-      select: { startsAt: true, endsAt: true },
+      select: { startsAt: true, endsAt: true, repeat: true, repeatUntil: true, skippedStarts: true },
     }),
   ]);
+  const unavailable = blocks.flatMap(block => occurrencesOverlapping(block, placement.startsAt, placement.endsAt))[0];
   if (overlapping || unavailable) {
     const teacher = await prisma.user.findUniqueOrThrow({
       where: { id: teacherId },
