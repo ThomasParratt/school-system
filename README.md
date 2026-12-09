@@ -32,18 +32,22 @@ The platform supports strict role-based access control (RBAC) with completely se
 ### 2. Administrator Dashboard
 * Full CRUD operations for managing users, creating courses, and scheduling class sessions.
 * Handles student-to-course enrollments via database join tables.
-* Tabs for the overview, each list, locations and the room schedule. The open tab is kept in the URL (`?tab=students`), so a refresh or the back button keeps it.
+* Tabs for the overview, each list, locations, unavailability requests and the room schedule. The open tab is kept in the URL (`?tab=students`), so a refresh or the back button keeps it.
 * The user, course and session lists are paginated and searchable, and sessions can be filtered by date range.
-* Sessions are added on a weekly calendar: pick a location, whether it is online, a room at the school, and a length of one lesson (45 minutes) or a double lesson. Drag and resize to move them.
+* Sessions are added on a weekly calendar: pick a location, whether it is online, a room at the school, and a length of one lesson (45 minutes) or a double lesson. Drag and resize to move them. The time grid is compact, so most of a teaching day fits on screen.
+* **Calendar filter:** click instructors, students or courses in the Overview boxes to narrow the calendar to their sessions. Rows in one box widen the filter (instructor A *or* B), and boxes narrow each other (that instructor's sessions *with* that student). A line above the calendar spells out the filter and says when nothing matches.
+* **Attendance:** a session's pop-up lists every enrolled student, to mark as present, absent or cancelled too late.
 * **Locations and rooms:** admins add the places lessons are taught from, by street address, and the school's rooms. The school itself is a fixed location that can be renamed and given an address but not deleted.
 
 ### 3. Instructor Dashboard
 * A personal dashboard featuring a weekly calendar of their taught courses, lessons, and assigned students. My Lessons lists upcoming lessons first, with the next one highlighted and past lessons collapsed.
-* Instructors can click on any of their sessions to change its location, room, online setting, lesson content or homework, without needing admin permissions. The same scheduling rules apply to them, but they can't override a conflict.
+* Instructors can click on any of their sessions to change its location, room, online setting, lesson content or homework, and take attendance, without needing admin permissions. The same scheduling rules apply to them, but they can't override a conflict.
+* Clicking students in My Students or courses in My Courses narrows the calendar the same way as on the admin Overview.
 * Instructors mark time they can't work by selecting it on their calendar (or with **Mark unavailable**), with an optional reason. It can repeat every day or week, until a given date or with no end, but can't start in the past. It shows as awaiting approval until an admin decides. Clicking it unblocks it: just that occurrence, it and every later one, or all of it. A rejected request shows a notice with the admin's reason until the instructor dismisses it.
 
 ### 4. Student Dashboard
 * A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks, with past lessons collapsed. A lesson's details say which room it is in and whether it is online.
+* Clicking courses in My Courses narrows the calendar to them.
 
 ### 5. Scheduling Rules
 Every new or moved session, and every course given to a different instructor, is checked against the instructor's other sessions:
@@ -199,16 +203,27 @@ The core features are in place. The next work, tracked in [GitHub Issues](https:
 - [x] **Travel-time checks:** block sessions an instructor can't reach in time from their previous one, using structured locations (#48).
 - [x] **Printable room calendar:** a daily timetable with one column per room, for admins and instructors to print, with room double-booking blocked (#49).
 - [x] **Availability:** instructors ask for time off, once or repeating, admins approve or reject it with a reason, and sessions can't be booked in approved time (#75).
+- [ ] **Repeating sessions:** a weekly repeat option when adding a session, to add a course's lessons at once (#92).
+- [ ] **Course length:** the number of 45-minute sessions a course runs for (#85).
 - [ ] **Online lesson links:** a Teams link for each online lesson (#77).
+
+### 🎓 Teaching Records
+- [x] **Attendance:** mark each student present, absent or cancelled too late at each session (#80).
+- [ ] **Grades and level:** record each student's grade and level at mid-term and at the end of a course (#81).
+- [ ] **Progress report:** a printable page per student and course, with attendance, grades and level (#82).
+- [ ] **Session comments:** one comment for students and one only instructors and admins see (#83).
+- [ ] **Files and links:** attach uploaded files and links to a session (#84).
 
 ### ✨ Usability
 - [ ] **Search-as-you-type pickers:** admin forms look up users and courses as you type instead of loading every record (#29).
-- [ ] **Filter the calendar from the dashboard boxes:** click an instructor, student or course to show only their sessions (#66).
+- [x] **Filter the calendar from the dashboard boxes:** click instructors, students or courses to show only their sessions (#66).
+- [ ] **Instructor on session cards:** say on the calendar who teaches each session (#93).
 - [ ] **My Lessons by course:** a dropdown to choose which course's lessons are listed (#69).
 - [ ] **Levels and grading:** written information on course levels and grading (#68).
 - [x] **Keyboard access:** every control can be triggered with Enter (#45).
-- [x] **Calendar and dashboard polish:** readable overlapping sessions, theme-matched calendar controls, and fixes to the dashboard side boxes and My Lessons list (#51–#54).
+- [x] **Calendar and dashboard polish:** readable overlapping sessions, theme-matched calendar controls, a compact time grid, and fixes to the dashboard side boxes and My Lessons list (#51–#54).
 
 ### 🧪 Quality and Reach
 - [ ] **End-to-end tests** in a real browser (#65).
 - [ ] **Beyond Finland:** travel times and address lookups use Finland's Digitransit, so other countries need another routing API (#73).
+- [ ] **Later:** a phone app (#87) and invoicing (#88).
