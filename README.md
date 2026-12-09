@@ -40,7 +40,7 @@ The platform supports strict role-based access control (RBAC) with completely se
 ### 3. Instructor Dashboard
 * A personal dashboard featuring a weekly calendar of their taught courses, lessons, and assigned students. My Lessons lists upcoming lessons first, with the next one highlighted and past lessons collapsed.
 * Instructors can click on any of their sessions to change its location, room, online setting, lesson content or homework, without needing admin permissions. The same scheduling rules apply to them, but they can't override a conflict.
-* Instructors mark time they can't work by selecting it on their calendar (or with **Mark unavailable**), with an optional reason. It shows as awaiting approval until an admin decides, and they can click it to withdraw it.
+* Instructors mark time they can't work by selecting it on their calendar (or with **Mark unavailable**), with an optional reason. It can repeat every day or week, until a given date or with no end, but can't start in the past. It shows as awaiting approval until an admin decides. Clicking it unblocks it: just that occurrence, it and every later one, or all of it. A rejected request shows a notice with the admin's reason until the instructor dismisses it.
 
 ### 4. Student Dashboard
 * A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks, with past lessons collapsed. A lesson's details say which room it is in and whether it is online.
@@ -48,7 +48,7 @@ The platform supports strict role-based access control (RBAC) with completely se
 ### 5. Scheduling Rules
 Every new or moved session, and every course given to a different instructor, is checked against the instructor's other sessions:
 * **No double booking:** an instructor can't teach two sessions at once.
-* **Unavailability:** no session can be booked in time off of theirs that an admin approved. Admins decide requests on the Unavailability tab; approving time the instructor already teaches in asks for confirmation first. Selecting instructors on the Overview also shows their time off on the calendar.
+* **Unavailability:** no session can be booked in time off of theirs that an admin approved. Admins decide requests on the Unavailability tab, whose header badge counts those awaiting a decision. Rejecting needs a reason for the instructor; approving time the instructor already teaches in asks for confirmation first. Selecting instructors on the Overview also shows their time off on the calendar.
 * **Travel time:** when the session before or after it on the same day is somewhere else, there must be time to get there by public transport or on foot, whichever is quicker, plus a 10-minute buffer. Journeys come from the [Digitransit](https://digitransit.fi/en/developers/) API, and addresses are checked against its geocoder, so a made-up address is rejected.
 * **Rooms:** a session at the school needs a room, online or not, and a room can't hold two sessions at once.
 
@@ -198,7 +198,7 @@ The core features are in place. The next work, tracked in [GitHub Issues](https:
 ### 📅 Scheduling
 - [x] **Travel-time checks:** block sessions an instructor can't reach in time from their previous one, using structured locations (#48).
 - [x] **Printable room calendar:** a daily timetable with one column per room, for admins and instructors to print, with room double-booking blocked (#49).
-- [x] **Availability:** instructors ask for time off, admins approve it, and sessions can't be booked in approved time (#75).
+- [x] **Availability:** instructors ask for time off, once or repeating, admins approve or reject it with a reason, and sessions can't be booked in approved time (#75).
 - [ ] **Online lesson links:** a Teams link for each online lesson (#77).
 
 ### ✨ Usability
