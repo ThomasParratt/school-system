@@ -6,6 +6,7 @@ export const ADMIN_TABS = [
   { id: "students", label: "Students" },
   { id: "courses", label: "Courses" },
   { id: "locations", label: "Locations" },
+  { id: "unavailability", label: "Unavailability" },
   { id: "rooms", label: "Room schedule" },
 ] as const;
 

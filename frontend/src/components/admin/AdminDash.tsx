@@ -4,6 +4,7 @@ import Courses from "./Courses";
 import Calendar from "./Calendar";
 import Locations from "./Locations";
 import Rooms from "./Rooms";
+import UnavailabilityRequests from "./UnavailabilityRequests";
 import RoomSchedule from "../rooms/RoomSchedule";
 import { ROOM_SCHEDULE_PANEL } from "../rooms/roomSchedulePanel";
 import { useAuth } from "../../context/useAuth";
@@ -135,6 +136,12 @@ export default function AdminDash() {
         <div className={`${fullPanel} gap-8 overflow-y-auto`}>
           <div className="shrink-0"><Locations token={token} /></div>
           <div className="shrink-0"><Rooms token={token} /></div>
+        </div>
+      )}
+
+      {tab === "unavailability" && (
+        <div className={fullPanel}>
+          <UnavailabilityRequests token={token} />
         </div>
       )}
 
