@@ -11,6 +11,8 @@ import { useAttendance } from "../../hooks/useAttendance";
 import AttendanceFields from "../AttendanceFields";
 import { updateSession } from "../../services/sessionService";
 import LessonList from "../LessonList";
+import LessonCourseSelect from "../LessonCourseSelect";
+import { useLessonCourse } from "../../hooks/useLessonCourse";
 import ScrollArea from "../ScrollArea";
 
 export default function MyLessons({ token, courses, sessions, refreshSessions }: CalendarProps) {
@@ -19,6 +21,7 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
     const { locations } = useLocations(token);
     const rooms = useRooms(token);
     const attendance = useAttendance(token, selectedSession?.id, true);
+    const lessons = useLessonCourse(courses, sessions);
 
     const getCourseTitle = (courseId?: number) =>
         courseId === undefined
@@ -47,12 +50,19 @@ export default function MyLessons({ token, courses, sessions, refreshSessions }:
 
     return (
         <div className="flex flex-col flex-1 min-h-0">
-            <div className="flex justify-between items-center mb-6">
-                <h1 className="text-xl font-bold">My Lessons</h1>
+            <div className="flex justify-between items-center gap-2 mb-6">
+                <h1 className="text-xl font-bold shrink-0">My Lessons</h1>
+                {courses.length > 1 && (
+                    <LessonCourseSelect
+                        courses={courses}
+                        value={lessons.courseId}
+                        onChange={lessons.setCourseId}
+                    />
+                )}
             </div>
             <ScrollArea>
                 <LessonList
-                    sessions={sessions}
+                    sessions={lessons.sessions}
                     getCourseTitle={getCourseTitle}
                     renderItem={(session, label) => (
                         <div className="flex justify-between items-center gap-3 px-2 py-1">
