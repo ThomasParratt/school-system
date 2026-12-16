@@ -34,7 +34,7 @@ The platform supports strict role-based access control (RBAC) with completely se
 * Handles student-to-course enrollments via database join tables.
 * Tabs for the overview, each list, locations, unavailability requests and the room schedule. The open tab is kept in the URL (`?tab=students`), so a refresh or the back button keeps it.
 * The user, course and session lists are paginated and searchable, and sessions can be filtered by date range.
-* Sessions are added on a weekly calendar: pick a location, whether it is online, a room at the school, and a length of one lesson (45 minutes) or a double lesson. Drag and resize to move them. The time grid is compact, so most of a teaching day fits on screen.
+* Sessions are added on a weekly calendar: pick a location, whether it is online, a room at the school, and a length of one lesson (45 minutes) or a double lesson. Drag and resize to move them; a session's popup says who teaches it. The time grid is compact, so most of a teaching day fits on screen.
 * **Calendar filter:** click instructors, students or courses in the Overview boxes to narrow the calendar to their sessions. Rows in one box widen the filter (instructor A *or* B), and boxes narrow each other (that instructor's sessions *with* that student). A line above the calendar spells out the filter and says when nothing matches.
 * **Attendance:** a session's pop-up lists every enrolled student, to mark as present, absent or cancelled too late.
 * **Locations and rooms:** admins add the places lessons are taught from, by street address, and the school's rooms. The school itself is a fixed location that can be renamed and given an address but not deleted.
@@ -46,7 +46,7 @@ The platform supports strict role-based access control (RBAC) with completely se
 * Instructors mark time they can't work by selecting it on their calendar (or with **Mark unavailable**), with an optional reason. It can repeat every day or week, until a given date or with no end, but can't start in the past. It shows as awaiting approval until an admin decides. Clicking it unblocks it: just that occurrence, it and every later one, or all of it. A rejected request shows a notice with the admin's reason until the instructor dismisses it.
 
 ### 4. Student Dashboard
-* A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks, with past lessons collapsed and a dropdown to list one course's lessons. A lesson's details say which room it is in and whether it is online.
+* A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks, with past lessons collapsed and a dropdown to list one course's lessons. A lesson's details say who teaches it, which room it is in and whether it is online.
 * Clicking courses in My Courses narrows the calendar to them.
 
 ### 5. Scheduling Rules
@@ -217,7 +217,7 @@ The core features are in place. The next work, tracked in [GitHub Issues](https:
 ### ✨ Usability
 - [ ] **Search-as-you-type pickers:** admin forms look up users and courses as you type instead of loading every record (#29).
 - [x] **Filter the calendar from the dashboard boxes:** click instructors, students or courses to show only their sessions (#66).
-- [ ] **Instructor on session cards:** say on the calendar who teaches each session (#93).
+- [x] **Instructor in session details:** a session's popup says who teaches it (#93).
 - [x] **My Lessons by course:** a dropdown to choose which course's lessons are listed (#69).
 - [ ] **Levels and grading:** written information on course levels and grading (#68).
 - [x] **Keyboard access:** every control can be triggered with Enter (#45).

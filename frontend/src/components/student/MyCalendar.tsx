@@ -43,7 +43,10 @@ export default function MyStudentCalendar({ token, courses, sessions }: MyLesson
         {clickedSession && (
           <DetailsModal
             title={courses.find((course: Course) => course.id === clickedSession.courseId)?.title}
-            rows={lessonDetailRows(clickedSession)}
+            rows={lessonDetailRows(
+              clickedSession,
+              courses.find(course => course.id === clickedSession.courseId)?.instructor
+            )}
             onClose={() => setClickedSession(null)}
           />
         )}

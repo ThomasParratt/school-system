@@ -44,7 +44,10 @@ export default function MyLessons({ courses, sessions }: MyLessonsProps) {
             {selectedSession && (
                 <DetailsModal
                     title={getCourseTitle(selectedSession.courseId)}
-                    rows={lessonDetailRows(selectedSession)}
+                    rows={lessonDetailRows(
+                        selectedSession,
+                        courses.find(course => course.id === selectedSession.courseId)?.instructor
+                    )}
                     onClose={() => setSelectedSession(null)}
                 />
             )}

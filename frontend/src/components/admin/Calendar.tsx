@@ -12,7 +12,7 @@ import { addCourseSession } from "../../services/courseService";
 import { getAllSessions, deleteSession, getSession, adminUpdateSession } from "../../services/sessionService";
 import { BASE_CALENDAR_OPTIONS, languageColour, sessionToEvent, toLocalInput, unavailabilityOf, unavailabilityToEvents } from "../../lib/calendar";
 import { getUnavailability } from "../../services/unavailabilityService";
-import type { Course, Session } from "../../types";
+import type { Course, Session, User } from "../../types";
 import CrudModal from "./CrudModal";
 import { locationError, sessionTimesError, toSessionUpdate } from "../../lib/validation";
 import { errorMessage, showError } from "../../lib/errors";
@@ -38,6 +38,8 @@ export type SessionFilter = {
 type CalendarProps = {
   token: string | null;
   courses: Course[];
+  /** Every user, to say who teaches the course in the session popups. */
+  users: User[];
   filter: SessionFilter;
   /** The course "Add session" adds to: set when the filter is that one course alone. */
   addCourseId: number | null;
@@ -74,7 +76,7 @@ const EMPTY_ADD_FORM: AddForm = { startsAt: "", minutes: LESSON_MINUTES };
 /** The body flag that saves despite a schedule conflict, once the admin has agreed. */
 const override = (ignoreConflicts: boolean) => (ignoreConflicts ? { ignoreConflicts: true } : {});
 
-export default function Calendar({ token, courses, filter, addCourseId, onChooseCourse, filterBar }: CalendarProps) {
+export default function Calendar({ token, courses, users, filter, addCourseId, onChooseCourse, filterBar }: CalendarProps) {
   const [events, setEvents] = useState<EventInput[]>([]);
   // A key rather than the object, so a filter rebuilt with the same IDs doesn't refetch.
   const filterKey = JSON.stringify(filter);
@@ -167,6 +169,22 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
       [courses]
   );
   const getCourseTitle = (courseId?: number) => getCourse(courseId)?.title ?? "";
+
+  /** A session popup's heading: the course, and who teaches it. */
+  const courseHeading = (courseId?: number) => {
+      const instructorId = getCourse(courseId)?.instructorId;
+      const instructor = users.find(user => user.id === instructorId);
+      return (
+          <div className="mb-4 pr-6">
+              <h2 className="text-lg font-bold">{getCourseTitle(courseId)}</h2>
+              {instructor && (
+                  <p className="text-sm text-gray-600">
+                      Taught by {instructor.firstName} {instructor.secondName}
+                  </p>
+              )}
+          </div>
+      );
+  };
 
   /**
    * Load from backend (source of truth)
@@ -399,9 +417,7 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
                 handleAddSession()
             }
         >
-            <h2 className="text-lg font-bold mb-4">
-                {getCourseTitle(addCourseId)}
-            </h2>
+            {courseHeading(addCourseId)}
             <SessionPlaceFields
                 locations={locations}
                 rooms={rooms}
@@ -445,9 +461,7 @@ export default function Calendar({ token, courses, filter, addCourseId, onChoose
                 handleUpdateSession(clickedSession!.id)
             }
         >
-            <h2 className="text-lg font-bold mb-4">
-                {`${getCourseTitle(clickedSession?.courseId)}`}
-            </h2>
+            {courseHeading(clickedSession?.courseId)}
             <SessionPlaceFields
                 locations={locations}
                 rooms={rooms}

@@ -106,6 +106,7 @@ export default function AdminDash() {
             <Calendar
               token={token}
               courses={courses}
+              users={users}
               filter={sessionFilter}
               addCourseId={addCourseId}
               onChooseCourse={(courseId) =>
