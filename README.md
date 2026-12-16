@@ -40,13 +40,13 @@ The platform supports strict role-based access control (RBAC) with completely se
 * **Locations and rooms:** admins add the places lessons are taught from, by street address, and the school's rooms. The school itself is a fixed location that can be renamed and given an address but not deleted.
 
 ### 3. Instructor Dashboard
-* A personal dashboard featuring a weekly calendar of their taught courses, lessons, and assigned students. My Lessons lists upcoming lessons first, with the next one highlighted and past lessons collapsed.
+* A personal dashboard featuring a weekly calendar of their taught courses, lessons, and assigned students. My Lessons lists upcoming lessons first, with the next one highlighted and past lessons collapsed, and can be narrowed to one course.
 * Instructors can click on any of their sessions to change its location, room, online setting, lesson content or homework, and take attendance, without needing admin permissions. The same scheduling rules apply to them, but they can't override a conflict.
 * Clicking students in My Students or courses in My Courses narrows the calendar the same way as on the admin Overview.
 * Instructors mark time they can't work by selecting it on their calendar (or with **Mark unavailable**), with an optional reason. It can repeat every day or week, until a given date or with no end, but can't start in the past. It shows as awaiting approval until an admin decides. Clicking it unblocks it: just that occurrence, it and every later one, or all of it. A rejected request shows a notice with the admin's reason until the instructor dismisses it.
 
 ### 4. Student Dashboard
-* A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks, with past lessons collapsed. A lesson's details say which room it is in and whether it is online.
+* A read-only interface displaying enrolled courses, upcoming lessons, and homework tasks, with past lessons collapsed and a dropdown to list one course's lessons. A lesson's details say which room it is in and whether it is online.
 * Clicking courses in My Courses narrows the calendar to them.
 
 ### 5. Scheduling Rules
@@ -218,7 +218,7 @@ The core features are in place. The next work, tracked in [GitHub Issues](https:
 - [ ] **Search-as-you-type pickers:** admin forms look up users and courses as you type instead of loading every record (#29).
 - [x] **Filter the calendar from the dashboard boxes:** click instructors, students or courses to show only their sessions (#66).
 - [ ] **Instructor on session cards:** say on the calendar who teaches each session (#93).
-- [ ] **My Lessons by course:** a dropdown to choose which course's lessons are listed (#69).
+- [x] **My Lessons by course:** a dropdown to choose which course's lessons are listed (#69).
 - [ ] **Levels and grading:** written information on course levels and grading (#68).
 - [x] **Keyboard access:** every control can be triggered with Enter (#45).
 - [x] **Calendar and dashboard polish:** readable overlapping sessions, theme-matched calendar controls, a compact time grid, and fixes to the dashboard side boxes and My Lessons list (#51–#54).
