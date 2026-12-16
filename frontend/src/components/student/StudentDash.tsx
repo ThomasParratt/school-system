@@ -1,5 +1,5 @@
 import { useAuth } from "../../context/useAuth";
-import type { Course, Session } from "../../types";
+import type { CourseWithInstructor, Session } from "../../types";
 import { useState, useEffect } from "react";
 import { getUserCourses, getUserSessions } from "../../services/userService";
 import MyCourses from "./MyCourses";
@@ -10,7 +10,7 @@ import CalendarFilterBar from "../CalendarFilterBar";
 
 export default function StudentDash() {
   const { token } = useAuth();
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<CourseWithInstructor[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
 
   useEffect(() => {

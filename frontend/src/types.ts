@@ -159,6 +159,7 @@ export type CalendarProps = {
 
 export type MyLessonsProps = {
     token: string | null;
-    courses: Course[];
+    /** The student's courses, each with who teaches it (GET /users/me/courses). */
+    courses: CourseWithInstructor[];
     sessions: Session[];
 };

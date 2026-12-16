@@ -36,9 +36,16 @@ export function formatLessonStart(startsAt: string): string {
     return new Date(startsAt).toLocaleString("en-GB", LESSON_START);
 }
 
-/** A lesson's details as a student sees them, for DetailsModal. Rows left undefined are hidden. */
-export function lessonDetailRows(session: Pick<Session, "location" | "online" | "room" | "content" | "homework">): [string, string | undefined][] {
+/**
+ * A lesson's details as a student sees them, for DetailsModal, with who teaches the
+ * course when it is known. Rows left undefined are hidden.
+ */
+export function lessonDetailRows(
+    session: Pick<Session, "location" | "online" | "room" | "content" | "homework">,
+    instructor?: { firstName: string; secondName: string }
+): [string, string | undefined][] {
     return [
+        ["Instructor", instructor && `${instructor.firstName} ${instructor.secondName}`],
         ["Location", session.location ?? ""],
         ["Online", session.online ? "Yes, join online" : undefined],
         ["Room", session.room ?? undefined],
