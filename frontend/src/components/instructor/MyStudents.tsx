@@ -1,12 +1,11 @@
 import { useState } from "react";
 import type { MyStudentsProps, MyStudent } from "../../types";
-import { useEscapeKey } from "../../hooks/useEscapeKey";
+import DetailsModal from "../DetailsModal";
 import ScrollArea from "../ScrollArea";
 import FilterRow from "../FilterRow";
 
 export default function MyStudents({ users, selection }: MyStudentsProps) {
     const [selectedUser, setSelectedUser] = useState<MyStudent | null>(null);
-    useEscapeKey(selectedUser !== null, () => setSelectedUser(null));
 
     return (
         <div className="flex flex-col flex-1 min-h-0">
@@ -27,36 +26,16 @@ export default function MyStudents({ users, selection }: MyStudentsProps) {
                 </ol>
             </ScrollArea>
             {selectedUser && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={() => setSelectedUser(null)}>
-                    <div className="bg-white p-6 rounded shadow-lg w-[420px] relative" onClick={(e) => e.stopPropagation()}>
-                    
-                        <button
-                            type="button"
-                            aria-label="Close"
-                            onClick={() => setSelectedUser(null)}
-                            className="absolute top-2 right-3 text-gray-500 hover:text-black"
-                        >
-                            ✕
-                        </button>
-
-                        <div className="flex justify-between items-center mb-2">
-                            <strong>First name</strong>
-                            <div>{selectedUser.firstName}</div>
-                        </div>
-                        <div className="flex justify-between items-center mb-2">
-                            <strong>Last name</strong>
-                            <div>{selectedUser.secondName}</div>
-                        </div>
-                        <div className="flex justify-between items-center mb-2">
-                            <strong>Email</strong>
-                            <div>{selectedUser.email}</div>
-                        </div>
-                        <div className="flex justify-between items-center mb-2">
-                            <strong>Comments</strong>
-                            <div>{selectedUser.comments}</div>
-                        </div>
-                    </div>
-                </div>
+                <DetailsModal
+                    title={`${selectedUser.firstName} ${selectedUser.secondName}`}
+                    rows={[
+                        ["First name", selectedUser.firstName],
+                        ["Last name", selectedUser.secondName],
+                        ["Email", selectedUser.email],
+                        ["Comments", selectedUser.comments ?? ""],
+                    ]}
+                    onClose={() => setSelectedUser(null)}
+                />
             )}
         </div>
     );
