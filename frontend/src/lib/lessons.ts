@@ -35,3 +35,14 @@ const LESSON_START: Intl.DateTimeFormatOptions = {
 export function formatLessonStart(startsAt: string): string {
     return new Date(startsAt).toLocaleString("en-GB", LESSON_START);
 }
+
+/** A lesson's details as a student sees them, for DetailsModal. Rows left undefined are hidden. */
+export function lessonDetailRows(session: Pick<Session, "location" | "online" | "room" | "content" | "homework">): [string, string | undefined][] {
+    return [
+        ["Location", session.location ?? ""],
+        ["Online", session.online ? "Yes, join online" : undefined],
+        ["Room", session.room ?? undefined],
+        ["Content", session.content ?? ""],
+        ["Homework", session.homework ?? ""],
+    ];
+}
